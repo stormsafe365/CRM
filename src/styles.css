@@ -2829,6 +2829,27 @@ body {
 .expand-btn:hover { border-color: rgba(9,214,220,0.4); }
 .expand-btn svg { width: 14px; height: 14px; }
 
+/* Latest note (owner 12/1/26, layout D): the newest logged note in full with its date + who, the two before it on one
+   line each; Next Action and the buttons on the right. */
+.ap-notes { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-top: 22px; padding-top: 20px; border-top: 1px solid var(--line-soft); }
+.ap-lab { font-size: 12px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--fg-3); margin-bottom: 9px; }
+.ap-latest { background: var(--inset); border: 1px solid var(--line); border-radius: var(--r-md); padding: 12px 14px; box-shadow: var(--bevel); }
+.ap-latest-head { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-bottom: 7px; font-size: 12.5px; }
+.ap-chip { font-size: 11px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--cyan); border: 1px solid rgba(9,214,220,0.35); border-radius: 999px; padding: 2px 9px; }
+.ap-when { color: var(--cyan); font-weight: 500; }
+.ap-ago, .ap-by { color: var(--fg-3); }
+.ap-latest-body { color: var(--fg); font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+.ap-nobody { color: var(--fg-4); font-style: italic; }
+.ap-earlier { margin-top: 10px; display: grid; gap: 2px; }
+.ap-earlier-row { display: block; width: 100%; background: none; border: 0; padding: 4px 2px; margin: 0; text-align: left; cursor: pointer; font: inherit; font-size: 12.5px; color: var(--fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-radius: var(--r-sm); }
+.ap-earlier-row:hover { color: var(--fg); background: rgba(9,214,220,0.05); }
+.ap-earlier-when { color: var(--cyan); }
+.ap-earlier-type { color: var(--fg-3); }
+.ap-empty { color: var(--fg-3); font-size: 13.5px; padding: 8px 0; }
+.ap-notes-side { display: flex; flex-direction: column; gap: 16px; }
+.ap-side-btns { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+@media (max-width: 900px) { .ap-notes { grid-template-columns: 1fr; } }
+
 /* ---- Follow-ups table ---- */
 .fu-table { width: 100%; border-collapse: collapse; }
 .fu-table th {

@@ -1,6 +1,6 @@
 // ActivityProgress: the spec's combined "Activity & Progress" module — one
 // collapsible card that merges a project progress tracker with the activity
-// timeline + composer. Collapsed by default (compact stepper + last activity +
+// timeline + composer. Collapsed by default (compact stepper + the latest note in full / the two before it (12/1/26) +
 // next action); expanded reveals the full tracker, the log-touch composer, and
 // the full history.
 //
@@ -12,7 +12,8 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useUsers, userLabel } from '../lib/useUsers'
 import { useAuth } from '../context/AuthContext'
-import { agoLabel, fmtLong, fmtTime } from '../lib/followups'
+import { fmtLong, fmtTime } from '../lib/followups'
+import { latestTouches, noteWhen, noteDay, noteAgo, oneLine, TYPE_LABEL } from '../lib/latestNotes'
 import { cadenceSeeded, seedPostQuoteCadence, POST_QUOTE_CADENCE } from '../lib/quoteCadence'
 import ActivityComposer from './ActivityComposer'
 import { toast } from '../lib/uiFx'
@@ -57,7 +58,9 @@ export default function ActivityProgress({ client, showAudience = false, onMarkO
 
   const milestones = buildMilestones(client) // follows the stage that is set (a saved quote alone does not tick "Quote Sent")
   const currentIdx = milestones.findIndex(m => !m.done)
-  const last = acts[0]
+  // Latest note (owner 12/1/26, layout D): the newest logged touch in full + its date, the two before it on one line each.
+  const touches = latestTouches(acts, 3)
+  const latest = touches[0], earlier = touches.slice(1)
   const nextAction = client.follow_up_date
     ? `Follow up ${fmtLong(client.follow_up_date)}${client.follow_up_time ? ` · ${fmtTime(client.follow_up_time)}` : ''}`
     : 'No follow-up scheduled'
@@ -133,25 +136,48 @@ export default function ActivityProgress({ client, showAudience = false, onMarkO
         ))}
       </div>
 
-      {/* Compact summary — always visible */}
-      <div className="activity-foot">
-        <div className="act-block">
-          <div className="lab">Last Activity</div>
-          <div className="val">
-            <span className="dot" />
-            {loading ? '…' : last
-              ? `${(TYPE_META[last.type]?.label) || last.type}${last.body ? ` — ${last.body.length > 60 ? last.body.slice(0, 60) + '…' : last.body}` : ''} · ${agoLabel(last.created_at.slice(0, 10))}`
-              : 'No activity yet'}
-          </div>
+      {/* Compact summary — always visible. Owner 12/1/26 (layout D): the latest logged note in full with its date + who,
+          the two before it on one line each; Next Action + the buttons on the right. */}
+      <div className="ap-notes">
+        <div className="ap-notes-main">
+          <div className="ap-lab">Latest Note</div>
+          {loading ? <div className="ap-empty">…</div> : latest ? (
+            <div className="ap-latest">
+              <div className="ap-latest-head">
+                <span className="ap-chip">{TYPE_LABEL[latest.type] || latest.type}</span>
+                {latest.metadata?.audience === 'manufacturer' && <span className="tl-aud factory">Factory</span>}
+                {latest.metadata?.audience === 'client' && <span className="tl-aud">Client</span>}
+                <span className="ap-when">{noteWhen(latest.created_at)}</span>
+                {noteAgo(latest.created_at) && <span className="ap-ago">{noteAgo(latest.created_at)}</span>}
+                <span className="ap-by">by {userLabel(users, latest.created_by) || 'System'}</span>
+              </div>
+              <div className="ap-latest-body">{latest.body ? latest.body : <span className="ap-nobody">No details written</span>}</div>
+            </div>
+          ) : (
+            <div className="ap-empty">No notes yet — log a call or note under Expand Activity.</div>
+          )}
+          {!loading && earlier.length > 0 && (
+            <div className="ap-earlier">
+              {earlier.map(a => (
+                <button key={a.id} type="button" className="ap-earlier-row" onClick={() => setOpen(true)}
+                  title={`${noteWhen(a.created_at)} · ${TYPE_LABEL[a.type] || a.type}${a.body ? '\n' + a.body : ''}`}>
+                  <span className="ap-earlier-when">{noteDay(a.created_at)}</span>
+                  <span className="ap-earlier-type"> · {TYPE_LABEL[a.type] || a.type} · </span>
+                  {oneLine(a.body) || <span className="ap-nobody">No details written</span>}
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-        <div className="act-block">
-          <div className="lab">Next Action</div>
-          <div className="val">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M3 10h18M8 2v4M16 2v4" /></svg>
-            {nextAction}
+        <div className="ap-notes-side">
+          <div className="act-block">
+            <div className="lab">Next Action</div>
+            <div className="val">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" /><path d="M3 10h18M8 2v4M16 2v4" /></svg>
+              {nextAction}
+            </div>
           </div>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'flex-end' }}>
+        <div className="ap-side-btns">
           {onMarkOrdered && (
             <button
               type="button"
@@ -174,6 +200,7 @@ export default function ActivityProgress({ client, showAudience = false, onMarkO
             {open ? 'Collapse' : 'Expand Activity'}
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}><path d="M6 9l6 6 6-6" /></svg>
           </button>
+        </div>
         </div>
       </div>
 
