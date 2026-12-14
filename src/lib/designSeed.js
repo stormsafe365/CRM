@@ -156,7 +156,18 @@ function fitRollup(w, h, fits) {
   return { w: nw, h: hs.length ? hs[hs.length - 1] : ROLLUP_HEIGHTS[0] }
 }
 
-function normalizeParts(o, impact, maxW, maxH, rollFits) {
+/** Page rules.isStandardSill / settleSill (12/14/26): a window's height off the floor - the standard 4′2″ exactly, else a ¼′ step that fits under the header. */
+const isStandardSill = (sill) => Math.abs(sill - WINDOW_SILL) < 1 / 96
+function settleSill(raw, wallH, hFt) {
+  const v = typeof raw === 'number' && Number.isFinite(raw) ? raw : WINDOW_SILL
+  if (isStandardSill(v)) return WINDOW_SILL
+  const max = Math.floor((wallH - hFt - 0.3) * 4 + 1e-9) / 4
+  if (max < 0) return WINDOW_SILL
+  return Math.min(Math.max(0, Math.round(v * 4) / 4), max)
+}
+
+/** `windowSillFixed` = a window's sill stays 4′2″ (lean-to windows: the program's row has no sill box). */
+function normalizeParts(o, impact, maxW, maxH, rollFits, windowSillFixed = false) {
   const out = { ...o }
   delete out.style; delete out.chosen; delete out.color; delete out.frame; delete out.hoist; delete out.seal
   if (o.kind === 'rollup') {
@@ -183,13 +194,15 @@ function normalizeParts(o, impact, maxW, maxH, rollFits) {
     if (impact && !WINDOWS[style][3]) style = impactWindowFor(style)
     if (impact) out.chosen = pick
     const t = WINDOWS[style]
-    out.style = style; out.w = t[0] / 12; out.h = t[1] / 12; out.sill = WINDOW_SILL
+    out.style = style; out.w = t[0] / 12; out.h = t[1] / 12
+    out.sill = windowSillFixed ? WINDOW_SILL : settleSill(o.sill, maxH, out.h)
   } else {
     out.kind = 'frame'
     out.frame = o.frame === 'window' ? 'window' : 'door'
-    out.sill = out.frame === 'window' ? WINDOW_SILL : 0
     out.w = q8(clamp(num(o.w, 4), 1, Math.max(1, maxW)))
-    out.h = q8(clamp(num(o.h, 7), 1, Math.max(1, maxH - out.sill)))
+    const h0 = q8(clamp(num(o.h, 7), 1, Math.max(1, maxH)))
+    out.sill = out.frame === 'window' ? settleSill(o.sill, maxH, h0) : 0
+    out.h = q8(clamp(h0, 1, Math.max(1, maxH - out.sill)))
   }
   return out
 }
@@ -317,7 +330,7 @@ export function settleDesign(input, impact, opts = {}) {
       if (!oid || loIds.has(oid)) oid = nextFreeId('lo', loIds)
       loIds.add(oid)
       const len = leanToWallLength(out, lt, wall)
-      const part = normalizeParts({ ...ro, id: oid, wall }, impact, len - 2, lowLeg, (a, b) => leanToRollupFits(lt, wall, a, b))
+      const part = normalizeParts({ ...ro, id: oid, wall }, impact, len - 2, lowLeg, (a, b) => leanToRollupFits(lt, wall, a, b), true)
       part.pos = q8(clamp(num(ro.pos, CORNER_CLEAR), 0, Math.max(0, len - part.w)))
       lt.openings.push(part)
     }
@@ -433,9 +446,9 @@ function mainUnits(payload, f, mfr, notes) {
     const raw = e.ntp ?? e.ntype
     const style = Object.prototype.hasOwnProperty.call(WINDOWS, raw) ? raw : 'std'
     if (e.nsf && e.nsf !== '0' && e.nsf !== 0) notes.add('Side frames on walk doors / windows are not on the page.')
+    // its height off the floor (the program's Sill height box; blank = the standard 4′2″) goes to the page as it is (12/14/26)
     const sill = pf(e.nsill)
-    if (Number.isFinite(sill) && Math.abs(sill - WINDOW_SILL) > 1 / 96 + 1e-9) notes.add('Window height off the floor is fixed at 4′2″ on the page.')
-    units.push({ t: 'win', e, qty: parseInt(e.nqt) || 1, w: 2.5, h: WINDOWS[style][1] / 12, sill: WINDOW_SILL, loc: e.nloc, ...wallOf(e.nloc), kind: 'window', style, rows: rows(e) })
+    units.push({ t: 'win', e, qty: parseInt(e.nqt) || 1, w: 2.5, h: WINDOWS[style][1] / 12, sill: Number.isFinite(sill) && sill >= 0 ? sill : WINDOW_SILL, loc: e.nloc, ...wallOf(e.nloc), kind: 'window', style, rows: rows(e) })
   }
   for (const e of Array.isArray(payload.addcomps) ? payload.addcomps : []) {
     if (!isObj(e)) continue
@@ -453,7 +466,6 @@ function mainUnits(payload, f, mfr, notes) {
       const m = act.match(/(\d+)' Wide/); w = m ? parseInt(m[1], 10) : 10; h = 8; sill = 0
     } else if (act.indexOf('Double Door') >= 0) { w = 6; h = 6.67; sill = 0 }
     else if (act.indexOf('Walk-Through') >= 0) { w = 3; h = 6.67; sill = 0 }
-    if (wind && Number.isFinite(sill) && Math.abs(sill - WINDOW_SILL) > 1 / 96 + 1e-9) notes.add('Window height off the floor is fixed at 4′2″ on the page.')
     const charge = act.indexOf('45°') >= 0 || act.indexOf('Double-Tubed') >= 0
     units.push({ t: 'fo', e, qty, w: q8(w), h: q8(h), sill: wind ? q8(sill) : 0, loc: e['fo-loc'], ...wallOf(e['fo-loc']), kind: 'frame', frame: wind ? 'window' : 'door', charge, rows: rows(e) })
   }
@@ -820,8 +832,9 @@ function convertLeanTos(payload, mfr, lay, Wd, L, notes, loCount) {
         kind = 'frame'; w = q8(pf(a['lt-acc-fo-w']) > 0 ? pf(a['lt-acc-fo-w']) : 10); h = q8(pf(a['lt-acc-fo-h']) > 0 ? pf(a['lt-acc-fo-h']) : 10)
         extra = { frame: foType.indexOf('Window') >= 0 ? 'window' : 'door' }
         if (extra.frame === 'window') {
+          // the opening's height off the floor goes to the page as it is (12/14/26); blank = the standard
           const sl = pf(a['lt-acc-fo-sill'])
-          if (Number.isFinite(sl) && Math.abs(sl - WINDOW_SILL) > 1 / 96 + 1e-9) notes.add('Window height off the floor is fixed at 4′2″ on the page.')
+          extra.sill = Number.isFinite(sl) && sl >= 0 ? sl : WINDOW_SILL
         }
       } else continue
       if (a['lt-acc-sf'] && a['lt-acc-sf'] !== '0') notes.add('Side frames on walk doors / windows are not on the page.')

@@ -283,10 +283,18 @@ test('CA parts: walk "hi" is the impact walk door, door colors are white with a 
   assert.ok(settled(r.seed))
 })
 
-test('window size: an off-grid size keeps its centre; a stored sill that differs is noted', () => {
-  const r = seedOf(quote({ windows: [{ nloc: 'Front Gable End', ntp: 'std', nqt: '1', nsill: '6', positions: [{ val: '5' }] }] }))
-  assert.equal(r.seed.design.openings[0].sill, 50 / 12)
-  assert.ok(r.notes.some((n) => /Window height off the floor is fixed at 4′2″/.test(n)))
+test('window height off the floor (12/14/26): the quote\'s sill goes to the page as it is; blank = the standard; too high is brought under the header', () => {
+  const r = seedOf(quote({ windows: [
+    { nloc: 'Front Gable End', ntp: 'std', nqt: '1', nsill: '6', positions: [{ val: '5' }] },
+    { nloc: 'Left Eave Side', ntp: 'std', nqt: '1', positions: [{ val: '5' }] },
+    { nloc: 'Right Eave Side', ntp: 'std', nqt: '1', nsill: '11', positions: [{ val: '5' }] },
+  ] }))
+  const [a, b, c] = r.seed.design.openings
+  assert.equal(a.sill, 6)
+  assert.equal(b.sill, 50 / 12)
+  assert.equal(c.sill, 9) // 12′ wall - 30″ window - 0.3′ header = 9.2 → the ¼′ step under it
+  assert.ok(!r.notes.some((n) => /Window height off the floor/.test(n)))
+  assert.ok(settled(r.seed))
 })
 
 // ── lean-tos ────────────────────────────────────────────────────────────────────────────────────────────────
@@ -334,7 +342,7 @@ test('lean-to openings: the program\'s closed-form spots, qty expansion, capped 
   assert.deepEqual(get('walk', 'outer').map((o) => o.pos), [18.5])
   assert.deepEqual(get('window', 'outer').map((o) => [o.style, o.pos, o.h]), [['w3036', 4, 3], ['w3036', 20, 3]])
   const fr = get('frame', 'back')[0]
-  assert.deepEqual([fr.frame, fr.sill], ['window', 50 / 12])
+  assert.deepEqual([fr.frame, fr.sill], ['window', 3]) // the lean-to opening's sill reaches the page (12/14/26)
   assert.ok(ops.every((o) => /^lo\d+$/.test(o.id)) && new Set(ops.map((o) => o.id)).size === ops.length)
   assert.ok(r.notes.some((n) => /storage partition are not on the page/.test(n)))
   assert.ok(settled(r.seed))

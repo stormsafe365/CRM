@@ -116,7 +116,9 @@ function oldLink() {
   const sd = JSON.parse(JSON.stringify(r.seed.design))
   sd.pitch = '5:12' // the old page showed 6:12 as 5:12
   for (const o of sd.openings) { delete o.hoist; delete o.seal }
-  return { sd, notes: [...r.notes, 'Roof pitch 6:12 is not on the page: shown as 5:12.', 'Door options (chain hoist, brush seal, side frames, opener choice) are not on the page.'] }
+  // an old link also pinned every window at 4′2″ (before 12/14/26) and said so
+  for (const o of sd.openings) if (o.kind === 'window' || (o.kind === 'frame' && o.frame === 'window')) o.sill = 50 / 12
+  return { sd, notes: [...r.notes, 'Roof pitch 6:12 is not on the page: shown as 5:12.', 'Door options (chain hoist, brush seal, side frames, opener choice) are not on the page.', 'Window height off the floor is fixed at 4′2″ on the page.'] }
 }
 
 test('kept: lap siding, overhang, storage section + its doors, other components, job settings, the rep\'s colors / pitch / walls, door details', () => {
@@ -154,14 +156,14 @@ test('kept: lap siding, overhang, storage section + its doors, other components,
 })
 
 test('the customer\'s changes win: a changed color, pitch, wall or door is the customer\'s', () => {
-  const { sd } = oldLink()
+  const { sd, notes } = oldLink()
   const d = JSON.parse(JSON.stringify(sd))
   d.pitch = '4:12'
   d.colors.roof = 'black'
   d.walls.left = 'open'
   d.openings = d.openings.filter((o) => o.kind !== 'window') // the window removed
   d.openings.find((o) => o.kind === 'rollup' && o.wall === 'front').w = 12 // the door made wider
-  const r = ok(designToQuote(env(settleDesign(d, false)), { zip: '33411', seedPayload: SEED_Q(), seedDesign: sd }))
+  const r = ok(designToQuote(env(settleDesign(d, false)), { zip: '33411', seedPayload: SEED_Q(), seedDesign: sd, seedNotes: notes }))
   const f = r.payload.fields
   assert.equal(f['pitch-sel'], '4:12')
   assert.equal(f.cr, '#1D1E20')
@@ -309,4 +311,30 @@ test('an old link where the customer ticked a hoist on another door: they answer
   const r = ok(designToQuote(env(settleDesign(d, false)), { zip: '33411', seedPayload: SEED_Q(), seedDesign: sd }))
   const front = r.payload.doors.find((e) => e.rloc === 'Front Gable End')
   assert.deepEqual([front.rch, front.rsl], ['0', '1']) // no seal ticked anywhere: the quote's seal stays
+})
+
+// ── window heights off the floor on a NEW link (12/14/26: the page shows and lets the customer pick them) ─────────────────
+function newLink() {
+  const r = quoteToSeed(SEED_Q())
+  assert.ok(r.ok, r.reason)
+  assert.ok(!r.notes.some((n) => /Window height off the floor/.test(n)), 'a new link no longer says the height is fixed')
+  return { sd: JSON.parse(JSON.stringify(r.seed.design)), notes: r.notes }
+}
+
+test('new link: the quote\'s window heights reach the page, come back as the customer left them, and are never "carried" over a change', () => {
+  const { sd, notes } = newLink()
+  assert.equal(sd.openings.find((o) => o.kind === 'window').sill, 3)
+  assert.equal(sd.openings.find((o) => o.kind === 'frame' && o.frame === 'window').sill, 3.5)
+  // left as shown: the same heights, from the design itself
+  let r = ok(designToQuote(env(JSON.parse(JSON.stringify(sd))), { zip: '33411', seedPayload: SEED_Q(), seedDesign: sd, seedNotes: notes, seedQuoteNumber: 'SS-2026-21187' }))
+  assert.equal(r.payload.windows[0].nsill, '3')
+  assert.equal(r.payload.addcomps.find((e) => /Window \(Custom Size\)/.test(e.act))['fo-sill'], '3.5')
+  // the customer moved the window down to 2′ and the opening to the standard: the customer's heights stand
+  const d = JSON.parse(JSON.stringify(sd))
+  d.openings.find((o) => o.kind === 'window').sill = 2
+  d.openings.find((o) => o.kind === 'frame' && o.frame === 'window').sill = 50 / 12
+  r = ok(designToQuote(env(settleDesign(d, false)), { zip: '33411', seedPayload: SEED_Q(), seedDesign: sd, seedNotes: notes, seedQuoteNumber: 'SS-2026-21187' }))
+  assert.equal(r.payload.windows[0].nsill, '2')
+  assert.equal(r.payload.addcomps.find((e) => /Window \(Custom Size\)/.test(e.act))['fo-sill'], '4.17')
+  assert.ok(!/height off the floor/.test(text(r)), 'nothing about heights in the kept / not kept lists')
 })

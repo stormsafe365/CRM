@@ -225,6 +225,10 @@ export function carryFromQuote(payload, { seedPayload, seedDesign = null, design
   const sent = allOpenings(d)
   const oldHoists = !shown.some((o) => o && o.hoist === true) && !sent.some((o) => o && o.hoist === true)
   const oldSeals = !shown.some((o) => o && o.seal === true) && !sent.some((o) => o && o.seal === true)
+  // a link made before the page carried a window's height off the floor (12/14/26) pinned every window at 4′2″ and said
+  // so in its notes: the quote's own heights come back. A newer link showed the real heights: the customer's stand.
+  const oldSills = (Array.isArray(seedNotes) ? seedNotes : []).some((n) => /Window height off the floor is fixed/.test(String(n)))
+  const offStd = (v) => Number.isFinite(pf(v)) && Math.abs(pf(v) - WINDOW_SILL) > 1 / 96 + 1e-9
   const up = (x, k) => !!(x && x.upgrades && x.upgrades[k])
   const openersSame = !!sd && up(d, 'openers') === up(sd, 'openers') && quoteSame((x) => up(x, 'openers'))
   const cutSame = !!sd && up(d, 'angle45') === up(sd, 'angle45') && quoteSame((x) => up(x, 'angle45'))
@@ -254,20 +258,17 @@ export function carryFromQuote(payload, { seedPayload, seedDesign = null, design
   for (const [e, s] of r3.pairs) {
     let did = false
     if (int(s.nsf) > 0) did = setIf(e, 'nsf', capQ(s.nsf, e.nqt)) || did
-    const sill = pf(s.nsill)
-    if (Number.isFinite(sill) && Math.abs(sill - WINDOW_SILL) > 1 / 96 + 1e-9) did = setIf(e, 'nsill', s.nsill) || did
+    if (oldSills && offStd(s.nsill)) did = setIf(e, 'nsill', s.nsill) || did
     if (did) details++
   }
   for (const s of r3.unused) {
-    const sill = pf(s.nsill)
-    const what = [int(s.nsf) > 0 && 'side frame', Number.isFinite(sill) && Math.abs(sill - WINDOW_SILL) > 1 / 96 + 1e-9 && `height off the floor ${s.nsill}′`].filter(Boolean)
+    const what = [int(s.nsf) > 0 && 'side frame', oldSills && offStd(s.nsill) && `height off the floor ${s.nsill}′`].filter(Boolean)
     if (what.length) lost.push(`window (${str(s.nloc).replace(/ (Gable End|Eave Side)$/, '').toLowerCase()}): ${what.join(', ')}`)
   }
   const r4 = pairUp(list(out, 'addcomps').filter((e) => FO_KEY(e) && e['fo-loc'] !== PART_LOC), list(seedPayload, 'addcomps').filter((e) => FO_KEY(e) && e['fo-loc'] !== PART_LOC), FO_KEY)
   for (const [e, s] of r4.pairs) {
     let did = false
-    const sill = pf(s['fo-sill'])
-    if ('fo-sill' in e && Number.isFinite(sill) && Math.abs(sill - WINDOW_SILL) > 1 / 96 + 1e-9) did = setIf(e, 'fo-sill', s['fo-sill']) || did
+    if (oldSills && 'fo-sill' in e && offStd(s['fo-sill'])) did = setIf(e, 'fo-sill', s['fo-sill']) || did
     if (int(s['fo-sf']) > 0) did = setIf(e, 'fo-sf', s['fo-sf']) || did
     // the rep's own units for a custom size (38" x 39" stays in inches); the same size either way
     if (foFeet(s) && foFeet(s) === foFeet(e) && s['fo-unit'] === 'in') { for (const k of ['fo-unit', 'fo-cw', 'fo-ch', 'fo-disp-unit']) setIf(e, k, s[k]) }
@@ -275,8 +276,7 @@ export function carryFromQuote(payload, { seedPayload, seedDesign = null, design
     if (did) details++
   }
   for (const s of r4.unused) {
-    const sill = pf(s['fo-sill'])
-    if (Number.isFinite(sill) && Math.abs(sill - WINDOW_SILL) > 1 / 96 + 1e-9) lost.push(`${str(s.act).replace('Framed Opening — ', 'framed opening ')} (${str(s['fo-loc']).replace(/ (Gable End|Eave Side)$/, '').toLowerCase()}): height off the floor ${s['fo-sill']}′`)
+    if (oldSills && offStd(s['fo-sill'])) lost.push(`${str(s.act).replace('Framed Opening — ', 'framed opening ')} (${str(s['fo-loc']).replace(/ (Gable End|Eave Side)$/, '').toLowerCase()}): height off the floor ${s['fo-sill']}′`)
   }
 
   // lean-tos: same side, same size = the quote's lean-to
@@ -303,14 +303,12 @@ export function carryFromQuote(payload, { seedPayload, seedDesign = null, design
       if (int(b['lt-acc-sf']) > 0) did = setIf(a, 'lt-acc-sf', b['lt-acc-sf']) || did
       if (oldHoists && int(b['lt-acc-ch']) > 0 && str(a['lt-acc-ch']) === '0') did = setIf(a, 'lt-acc-ch', capQ(b['lt-acc-ch'], a['lt-acc-qty'])) || did
       if (oldSeals && int(b['lt-acc-sl']) > 0 && str(a['lt-acc-sl']) === '0') did = setIf(a, 'lt-acc-sl', capQ(b['lt-acc-sl'], a['lt-acc-qty'])) || did
-      const sill = pf(b['lt-acc-fo-sill'])
-      if ('lt-acc-fo-sill' in a && Number.isFinite(sill) && Math.abs(sill - WINDOW_SILL) > 1 / 96 + 1e-9) did = setIf(a, 'lt-acc-fo-sill', b['lt-acc-fo-sill']) || did
+      if (oldSills && 'lt-acc-fo-sill' in a && offStd(b['lt-acc-fo-sill'])) did = setIf(a, 'lt-acc-fo-sill', b['lt-acc-fo-sill']) || did
       if (did) details++
     }
     for (const b of ra.unused) {
-      const sill = pf(b['lt-acc-fo-sill'])
       const t = str(b['lt-acc-type'] || 'rollup')
-      const what = [int(b['lt-acc-sf']) > 0 && 'side frame', (oldHoists && int(b['lt-acc-ch']) > 0) && 'chain hoist', (oldSeals && int(b['lt-acc-sl']) > 0) && 'brush seal', Number.isFinite(sill) && Math.abs(sill - WINDOW_SILL) > 1 / 96 + 1e-9 && `height off the floor ${b['lt-acc-fo-sill']}′`].filter(Boolean)
+      const what = [int(b['lt-acc-sf']) > 0 && 'side frame', (oldHoists && int(b['lt-acc-ch']) > 0) && 'chain hoist', (oldSeals && int(b['lt-acc-sl']) > 0) && 'brush seal', oldSills && offStd(b['lt-acc-fo-sill']) && `height off the floor ${b['lt-acc-fo-sill']}′`].filter(Boolean)
       if (what.length) lost.push(`${ltName} ${t === 'rollup' ? 'roll-up' : t === 'wtd' ? 'walk door' : t === 'win' ? 'window' : 'framed opening'}: ${what.join(', ')}`)
     }
   }

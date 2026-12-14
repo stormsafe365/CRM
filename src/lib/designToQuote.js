@@ -204,7 +204,7 @@ function mainSig(o) {
   const base = `${o.kind}|${o.wall}|${numStr(o.w)}|${numStr(o.h)}`
   if (o.kind === 'rollup') return `${base}|${o.color || 'white'}|${o.hoist === true ? 'h' : ''}|${o.seal === true ? 's' : ''}`
   if (o.kind === 'walk') return `${base}|${pick(o, WALK_KEYS, 'std')}`
-  if (o.kind === 'window') return `${base}|${pick(o, WINDOW_KEYS, 'std')}`
+  if (o.kind === 'window') return `${base}|${pick(o, WINDOW_KEYS, 'std')}|${numStr(o.sill)}`
   return `${base}|${o.frame}|${numStr(o.sill)}`
 }
 
@@ -230,7 +230,10 @@ function mainEntries(d, checks) {
       } else if (kind === 'walk') {
         out.wtds.push({ wloc: loc, whi: pick(o, WALK_KEYS, 'std'), wqt: n, positions })
       } else if (kind === 'window') {
-        out.windows.push({ nloc: loc, ntp: pick(o, WINDOW_KEYS, 'std'), nqt: n, positions })
+        const e = { nloc: loc, ntp: pick(o, WINDOW_KEYS, 'std'), nqt: n, positions }
+        // the page's height off the floor (12/14/26) -> the program's Sill height box; the standard 4′2″ is its blank
+        if (!near(o.sill, WINDOW_SILL, 1 / 96)) e.nsill = numStr(o.sill)
+        out.windows.push(e)
       } else {
         const c = frameChoice(o)
         const e = { act: c.act, acq: n, 'fo-loc': loc, positions }
@@ -511,7 +514,7 @@ const VALUE_WORDS = {
 // part fields in the rep's words
 const KEY_WORDS = {
   rloc: 'wall', rsz: 'size', rqt: 'quantity', rco: 'color', rch: 'chain hoists', rsl: 'brush seals', rop: 'openers', r45: '45° cut', wloc: 'wall', whi: 'type', wqt: 'quantity',
-  nloc: 'wall', ntp: 'type', nqt: 'quantity', act: 'type', acq: 'quantity', 'fo-loc': 'wall', 'fo-cw': 'width', 'fo-ch': 'height',
+  nloc: 'wall', ntp: 'type', nqt: 'quantity', nsill: 'height off the floor', act: 'type', acq: 'quantity', 'fo-loc': 'wall', 'fo-cw': 'width', 'fo-ch': 'height', 'fo-sill': 'height off the floor',
   lts: 'side', ltw: 'width', ltl2: 'length', ltoff: 'starts at', lth: 'low leg', ltp: 'pitch', 'lt-type': 'type', 'lt-wm': 'sides & ends',
   'lt-wall-front': 'front end', 'lt-wall-back': 'back end', 'lt-wall-side': 'side wall',
   'lt-acc-type': 'part', 'lt-acc-size': 'size', 'lt-acc-color': 'color', 'lt-acc-ch': 'chain hoists', 'lt-acc-sl': 'brush seals', 'lt-acc-wtd-hi': 'walk door type', 'lt-acc-win-hi': 'window type', 'lt-acc-qty': 'quantity',
