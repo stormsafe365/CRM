@@ -49,7 +49,7 @@ test('the page sample design (a design_requests row) -> the program fields, exac
   assert.deepEqual(p.fields, {
     btype: 'standard', bw: '24', bl: '30', bh: '10', rs: 'Vertical', 'pitch-sel': 'standard', ws: 'Horizontal',
     'framing-upgrade': '14', 'oc-spacing': '5oc', 'sheeting-upgrade': 'standard', 'insul-sel': 'none', fastenerAdd: false,
-    cr: '#97918B', cw: '#8B837C', ct: '#1A1917', wain: 'no', wfg: 'Closed', wbg: 'Closed', wle: 'Closed', wre: 'Closed',
+    cr: '#B8BDC2', cw: '#8B837C', ct: '#1A1917', wain: 'no', wfg: 'Closed', wbg: 'Closed', wle: 'Closed', wre: 'Closed',
     zip: '33411', county: 'Palm Beach', _span_county: 'Palm Beach', _span_state: 'FL',
   })
   assert.deepEqual(p.doors, [{ rloc: 'Front Gable End', rdtype: 'rollup', rsz: '10x8', rqt: '1', rch: '0', rsl: '0', rop: '0', r45: 'no', rco: 'white', positions: [{ val: '7', side: 'left' }] }])
@@ -214,7 +214,7 @@ test('design -> program -> design gives the same design back (1,000 random page 
 // program fields (positions as the same typed numbers, From Right turned into the From Left number of the same spot).
 const PAGE_FIELDS = ['btype', 'bw', 'bl', 'bh', 'rs', 'pitch-sel', 'ws', 'wfg', 'wbg', 'wle', 'wre', 'sp-left', 'sp-right', 'gch-left', 'gch-right', 'gch-enc',
   'framing-upgrade', 'oc-spacing', 'sheeting-upgrade', 'insul-sel', 'fastenerAdd', 'cr', 'cw', 'ct', 'wain', 'zip']
-const PALETTE = ['#D4D3D0', '#97918B', '#1A1917', '#4E4943', '#8B837C', '#614434', '#374B3C', '#4A6273', '#3A82AF', '#C62B1D', '#91351E', '#711C1E', '#3B1D1A', '#A18467', '#9B8974', '#CCBC9E', '#CCBC9F'] // 12-14a: the CCI chart
+const PALETTE = ['#D8D7D5', '#B8BDC2', '#1A1917', '#4E4943', '#8B837C', '#614434', '#374B3C', '#4A6273', '#3A82AF', '#C62B1D', '#91351E', '#711C1E', '#3B1D1A', '#A18467', '#9B8974', '#CCBC9E', '#CCBC9F'] // 12-14a: the CCI chart
 const PRINTS = ['#46443F', '#B0A183', '#7A6046', '#A8A69E']
 function randomQuote(R) {
   const pick = (a) => a[Math.floor(R() * a.length)]

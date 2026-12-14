@@ -41,7 +41,7 @@ export const CA_COLORS = [
   { n: 'Ivy Green', c: 'WXG0020L', h: '#1A4339' },
   { n: 'Bright Red', c: 'WXR0084', h: '#9E282A' },
   { n: 'Burnished Slate', c: 'WXB107L', h: '#5A534D' },
-  { n: 'Galvalume', c: 'GALVALUME', h: '#CACACA' },
+  { n: 'Galvalume', c: 'GALVALUME', h: '#B8BDC2' },
   { n: 'Burgundy', c: 'WXR0081L', h: '#58353B' },
   { n: 'Copper Penny', c: 'KM2Y49352', h: '#B87333' },
 ]
@@ -49,8 +49,8 @@ export const CA_COLORS = [
 // Hexes = the manufacturers' own charts (12-14a): CCI's color chart photo (trimmed median of each chip), CA's Master
 // Price Book 7/16/26 p23. Older hexes (what older saved quotes carry) -> colorLegacy.js.
 export const CCI_COLORS = [
-  { n: 'White', h: '#D4D3D0' },
-  { n: 'Galvalume', h: '#97918B' },
+  { n: 'White', h: '#D8D7D5' },
+  { n: 'Galvalume', h: '#B8BDC2' },
   { n: 'Black', h: '#1A1917' },
   { n: 'Quaker Gray', h: '#4E4943' },
   { n: 'Pewter Gray', h: '#8B837C' },

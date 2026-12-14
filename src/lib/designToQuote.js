@@ -36,7 +36,7 @@ export { DESIGN_SCHEMA }
 
 // ── the page's catalog -> the program's values (CCI) ────────────────────────────────────────────────────────────
 const COLOR_HEX = {
-  white: '#D4D3D0', galvalume: '#97918B', black: '#1A1917', 'quaker-gray': '#4E4943', 'pewter-gray': '#8B837C', 'earth-brown': '#614434',
+  white: '#D8D7D5', galvalume: '#B8BDC2', black: '#1A1917', 'quaker-gray': '#4E4943', 'pewter-gray': '#8B837C', 'earth-brown': '#614434',
   evergreen: '#374B3C', 'slate-blue': '#4A6273', 'king-blue': '#3A82AF', 'cardinal-red': '#C62B1D', 'barn-red': '#91351E', merlot: '#711C1E',
   burgundy: '#3B1D1A', tan: '#A18467', clay: '#9B8974', sandstone: '#CCBC9E', 'pebble-beige': '#CCBC9F',
 }

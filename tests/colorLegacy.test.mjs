@@ -7,8 +7,8 @@ import { CA_COLORS, CCI_COLORS, matchSavedColor, paletteFor } from "../src/lib/c
 
 // [name, hex before 12-14a, hex now]
 const CCI = [
-  ["White", "#F2F1EA", "#D4D3D0"],
-  ["Galvalume", "#B9BCBB", "#97918B"],
+  ["White", "#F2F1EA", "#D8D7D5"], // 12-14b owner pick
+  ["Galvalume", "#B9BCBB", "#B8BDC2"],
   ["Black", "#1D1E20", "#1A1917"],
   ["Quaker Gray", "#57534A", "#4E4943"],
   ["Pewter Gray", "#8A8A88", "#8B837C"],
@@ -41,7 +41,7 @@ const CA = [
   ["Ivy Green", "#1E4D3A", "#1A4339"],
   ["Bright Red", "#BC1E2D", "#9E282A"],
   ["Burnished Slate", "#555A4A", "#5A534D"],
-  ["Galvalume", "#B8BDC2", "#CACACA"],
+  ["Galvalume", "#B8BDC2", "#B8BDC2"],
   ["Burgundy", "#4A1E2A", "#58353B"],
   ["Copper Penny", "#C47F2A", "#B87333"],
 ]
@@ -90,9 +90,10 @@ test("legacyHex / sameColorHex", () => {
   assert.equal(legacyHex("CCI", CCI[0][2]), null) // today's hex is not an older one
   assert.ok(sameColorHex("#57534A", CCI.find((r) => r[0] === "Quaker Gray")[2]))
   assert.ok(!sameColorHex("#57534A", "#4A6273"))
-  // every new hex is unique, and never an older hex of another color
-  const now = [...CCI, ...CA].map((r) => r[2])
-  assert.equal(new Set(now).size, now.length)
+  // every new hex is unique (Galvalume: one silver for both makers, 12-14b), and never an older hex of another color
+  assert.equal(CCI.find((r) => r[0] === "Galvalume")[2], CA.find((r) => r[0] === "Galvalume")[2])
+  const now = [...CCI, ...CA].map((r) => r[2]), uniq = [...CCI, ...CA.filter((r) => r[0] !== "Galvalume")].map((r) => r[2])
+  assert.equal(new Set(uniq).size, uniq.length)
   for (const m of [COLOR_LEGACY_HEX.CCI, COLOR_LEGACY_HEX.CA]) for (const h of now) assert.ok(!(h in m), h + " is a legacy key")
 })
 

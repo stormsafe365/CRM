@@ -32,7 +32,7 @@ export const SEED_MAX_CHARS = 45000
 
 // ── the page's catalogs (web-customer/src/model/catalog.ts, rules.ts) ───────────────────────────────────────
 const COLORS = [
-  ['white', '#D4D3D0', 'White'], ['galvalume', '#97918B', 'Galvalume'], ['black', '#1A1917', 'Black'], ['quaker-gray', '#4E4943', 'Quaker Gray'],
+  ['white', '#D8D7D5', 'White'], ['galvalume', '#B8BDC2', 'Galvalume'], ['black', '#1A1917', 'Black'], ['quaker-gray', '#4E4943', 'Quaker Gray'],
   ['pewter-gray', '#8B837C', 'Pewter Gray'], ['earth-brown', '#614434', 'Earth Brown'], ['evergreen', '#374B3C', 'Evergreen'],
   ['slate-blue', '#4A6273', 'Slate Blue'], ['king-blue', '#3A82AF', 'King Blue'], ['cardinal-red', '#C62B1D', 'Cardinal Red'],
   ['barn-red', '#91351E', 'Barn Red'], ['merlot', '#711C1E', 'Merlot'], ['burgundy', '#3B1D1A', 'Burgundy'], ['tan', '#A18467', 'Tan'],
