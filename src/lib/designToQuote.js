@@ -30,14 +30,15 @@
 import { settleDesign, parseCounty, parseZip, activeWraps } from './designSeed.js'
 import { DESIGN_SCHEMA, innerDesign, ctxOf, isWebsiteDesign, adaptDesign, storageOf } from './designShape.js'
 import { carryFromQuote, notesLeft } from './designCarry.js'
+import { sameColorHex } from './colorLegacy.js'
 
 export { DESIGN_SCHEMA }
 
 // ── the page's catalog -> the program's values (CCI) ────────────────────────────────────────────────────────────
 const COLOR_HEX = {
-  white: '#F2F1EA', galvalume: '#B9BCBB', black: '#1D1E20', 'quaker-gray': '#57534A', 'pewter-gray': '#8A8A88', 'earth-brown': '#74472A',
-  evergreen: '#2C5745', 'slate-blue': '#4A7191', 'king-blue': '#2591CE', 'cardinal-red': '#D8291D', 'barn-red': '#A63A20', merlot: '#5C2320',
-  burgundy: '#46201F', tan: '#B18F6C', clay: '#A8977E', sandstone: '#D2C4A0', 'pebble-beige': '#DBD1B0',
+  white: '#D4D3D0', galvalume: '#97918B', black: '#1A1917', 'quaker-gray': '#4E4943', 'pewter-gray': '#8B837C', 'earth-brown': '#614434',
+  evergreen: '#374B3C', 'slate-blue': '#4A6273', 'king-blue': '#3A82AF', 'cardinal-red': '#C62B1D', 'barn-red': '#91351E', merlot: '#711C1E',
+  burgundy: '#3B1D1A', tan: '#A18467', clay: '#9B8974', sandstone: '#CCBC9E', 'pebble-beige': '#CCBC9F',
 }
 const PRINT_HEX = { 'print-blackwood': '#46443F', 'print-richwood': '#B0A183', 'print-rusticbrick': '#7A6046', 'print-stonewall': '#A8A69E' }
 const COLOR_NAME = {
@@ -534,7 +535,8 @@ const sameVal = (a, b) => {
   const nx = Number(x), ny = Number(y)
   return x !== '' && y !== '' && Number.isFinite(nx) && Number.isFinite(ny) && Math.abs(nx - ny) < 1e-6
 }
-const sameHex = (a, b) => String(a ?? '').toUpperCase() === String(b ?? '').toUpperCase()
+// a saved quote's older hex restores as today's hex of the same color (the program's COLOR_LEGACY_HEX): not a change
+const sameHex = (a, b) => sameColorHex(a, b)
 
 /**
  * The program's own reasons for a value it set differently from what the design asked (rule locks). `T` = the program's

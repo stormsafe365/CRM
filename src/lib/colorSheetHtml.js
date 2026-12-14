@@ -6,6 +6,8 @@
 // renderQuotePdf). Print-friendly light theme — swatches must print true, so
 // print-color-adjust is forced on.
 
+import { legacyHex } from './colorLegacy.js'
+
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
 ))
@@ -24,56 +26,48 @@ const fmtDate = (iso) => {
 // CCI's chart is by name), h = on-screen hex used by the builder's dropdowns
 // (also how a saved quote's cr/cw/ct/cwn values are matched back to a name).
 export const CA_COLORS = [
-  { n: 'Charcoal', c: 'WXA0090L', h: '#6B6360' },
-  { n: 'Light Gray', c: 'WXA0095L', h: '#9EA5A8' },
-  { n: 'Black', c: 'WXA0107L', h: '#1A1A1A' },
-  { n: 'Cocoa Brown', c: 'WXB1008L', h: '#5C3A2E' },
-  { n: 'Light Stone', c: 'WXD0038L', h: '#C9B99A' },
-  { n: 'Ivory', c: 'WXD0045L', h: '#EDD5C0' },
-  { n: 'Sahara Tan', c: 'WXD0046L', h: '#B8956A' },
-  { n: 'Clay', c: 'WXD0047L', h: '#9E8880' },
-  { n: 'Hawaiian Blue', c: 'WXL0027L', h: '#3A6B8A' },
-  { n: 'Barn Red', c: 'WXR0077L', h: '#7D3030' },
-  { n: 'Bright White', c: 'WXD0049L', h: '#DDDDE8' },
+  { n: 'Charcoal', c: 'WXA0090L', h: '#615B5D' },
+  { n: 'Light Gray', c: 'WXA0095L', h: '#9997A0' },
+  { n: 'Black', c: 'WXA0107L', h: '#0E0F10' },
+  { n: 'Cocoa Brown', c: 'WXB1008L', h: '#61443F' },
+  { n: 'Light Stone', c: 'WXD0038L', h: '#C9B6AA' },
+  { n: 'Ivory', c: 'WXD0045L', h: '#E7CCBD' },
+  { n: 'Sahara Tan', c: 'WXD0046L', h: '#B59480' },
+  { n: 'Clay', c: 'WXD0047L', h: '#968883' },
+  { n: 'Hawaiian Blue', c: 'WXL0027L', h: '#496D83' },
+  { n: 'Barn Red', c: 'WXR0077L', h: '#873F39' },
+  { n: 'Bright White', c: 'WXD0049L', h: '#D5D0D7' },
   { n: 'Arctic White', c: '', h: '#CFD0C6' },
-  { n: 'Ivy Green', c: 'WXG0020L', h: '#1E4D3A' },
-  { n: 'Bright Red', c: 'WXR0084', h: '#BC1E2D' },
-  { n: 'Burnished Slate', c: 'WXB107L', h: '#555A4A' },
-  { n: 'Galvalume', c: 'GALVALUME', h: '#B8BDC2' },
-  { n: 'Burgundy', c: 'WXR0081L', h: '#4A1E2A' },
-  { n: 'Copper Penny', c: 'KM2Y49352', h: '#C47F2A' },
+  { n: 'Ivy Green', c: 'WXG0020L', h: '#1A4339' },
+  { n: 'Bright Red', c: 'WXR0084', h: '#9E282A' },
+  { n: 'Burnished Slate', c: 'WXB107L', h: '#5A534D' },
+  { n: 'Galvalume', c: 'GALVALUME', h: '#CACACA' },
+  { n: 'Burgundy', c: 'WXR0081L', h: '#58353B' },
+  { n: 'Copper Penny', c: 'KM2Y49352', h: '#B87333' },
 ]
 
-// Hexes resampled 2026-08-25 from CCI's official color chart photo.
+// Hexes = the manufacturers' own charts (12-14a): CCI's color chart photo (trimmed median of each chip), CA's Master
+// Price Book 7/16/26 p23. Older hexes (what older saved quotes carry) -> colorLegacy.js.
 export const CCI_COLORS = [
-  { n: 'White', h: '#F2F1EA' },
-  { n: 'Galvalume', h: '#B9BCBB' },
-  { n: 'Black', h: '#1D1E20' },
-  { n: 'Quaker Gray', h: '#57534A' },
-  { n: 'Pewter Gray', h: '#8A8A88' },
-  { n: 'Earth Brown', h: '#74472A' },
-  { n: 'Evergreen', h: '#2C5745' },
-  { n: 'Slate Blue', h: '#4A7191' },
-  { n: 'King Blue', h: '#2591CE' },
-  { n: 'Cardinal Red', h: '#D8291D' },
-  { n: 'Barn Red', h: '#A63A20' },
-  { n: 'Merlot', h: '#5C2320' },
-  { n: 'Burgundy', h: '#46201F' },
-  { n: 'Tan', h: '#B18F6C' },
-  { n: 'Clay', h: '#A8977E' },
-  { n: 'Sandstone', h: '#D2C4A0' },
-  { n: 'Pebble Beige', h: '#DBD1B0' },
+  { n: 'White', h: '#D4D3D0' },
+  { n: 'Galvalume', h: '#97918B' },
+  { n: 'Black', h: '#1A1917' },
+  { n: 'Quaker Gray', h: '#4E4943' },
+  { n: 'Pewter Gray', h: '#8B837C' },
+  { n: 'Earth Brown', h: '#614434' },
+  { n: 'Evergreen', h: '#374B3C' },
+  { n: 'Slate Blue', h: '#4A6273' },
+  { n: 'King Blue', h: '#3A82AF' },
+  { n: 'Cardinal Red', h: '#C62B1D' },
+  { n: 'Barn Red', h: '#91351E' },
+  { n: 'Merlot', h: '#711C1E' },
+  { n: 'Burgundy', h: '#3B1D1A' },
+  { n: 'Tan', h: '#A18467' },
+  { n: 'Clay', h: '#9B8974' },
+  { n: 'Sandstone', h: '#CCBC9E' },
+  { n: 'Pebble Beige', h: '#CCBC9F' },
 ]
 
-/** Pre-resample CCI hexes (what older saved quotes carry) → corrected hexes. */
-const CCI_LEGACY_HEX = {
-  '#f4f1ec': '#F2F1EA', '#b8bdc2': '#B9BCBB', '#1a1a1a': '#1D1E20',
-  '#52524f': '#57534A', '#7a7d7f': '#8A8A88', '#4f3a2e': '#74472A',
-  '#1f4231': '#2C5745', '#3a5e7a': '#4A7191', '#1b7ab4': '#2591CE',
-  '#d62a1f': '#D8291D', '#a2392b': '#A63A20', '#5d2a2e': '#5C2320',
-  '#4b1a23': '#46201F', '#b7986a': '#B18F6C', '#a99172': '#A8977E',
-  '#ccbc9d': '#D2C4A0', '#d6c8a5': '#DBD1B0',
-}
 
 /** Palette + display identity for a quote's manufacturer. */
 export function paletteFor(manufacturer) {
@@ -85,10 +79,11 @@ export function paletteFor(manufacturer) {
 
 /** Match a saved builder color value (hex like '#6B6360') back to a palette entry. */
 export function matchSavedColor(list, savedHex) {
-  let v = String(savedHex || '').trim().toLowerCase()
-  if (!v || v === 'tbd') return null
-  if (CCI_LEGACY_HEX[v]) v = CCI_LEGACY_HEX[v].toLowerCase()
-  return list.find((c) => c.h.toLowerCase() === v) || null
+  const v = String(savedHex || '').trim().toUpperCase()
+  if (!v || v === 'TBD') return null
+  const hit = (h) => list.find((c) => c.h.toUpperCase() === h) || null
+  // today's hex, else an older hex of the SAME manufacturer's color (CA's Galvalume is not CCI's)
+  return hit(v) || hit(String(legacyHex(list === CCI_COLORS ? 'CCI' : 'CA', v) || '').toUpperCase())
 }
 
 /**
