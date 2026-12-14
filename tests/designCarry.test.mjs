@@ -164,7 +164,7 @@ test('the customer\'s changes win: a changed color, pitch, wall or door is the c
   const r = ok(designToQuote(env(settleDesign(d, false)), { zip: '33411', seedPayload: SEED_Q(), seedDesign: sd }))
   const f = r.payload.fields
   assert.equal(f['pitch-sel'], '4:12')
-  assert.equal(f.cr, '#1D1E20')
+  assert.equal(f.cr, '#1A1917') // the page's Black (12-14a hex)
   assert.equal(f.wle, 'Open')
   const front = r.payload.doors.find((e) => e.rloc === 'Front Gable End')
   assert.deepEqual([front.rsz, front.rch, front.rsl, front.rop], ['12x10', '0', '0', '1']) // openers: the page's one yes/no is still on

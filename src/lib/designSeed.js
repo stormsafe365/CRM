@@ -22,7 +22,9 @@
 // (the page stores the number typed on the program's FIRST button). Without it the typed numbers are used
 // (Auto-spaced openings are then recomputed from the program's closed-form spacing).
 //
-// Plain JS, no imports (node-testable).
+// Plain JS; its one import (colorLegacy.js) is plain JS too (node-testable).
+
+import { COLOR_LEGACY_HEX } from './colorLegacy.js'
 
 export const SEED_SCHEMA = 'ss-web-design'
 export const SEED_VERSION = 1
@@ -30,11 +32,11 @@ export const SEED_MAX_CHARS = 45000
 
 // ── the page's catalogs (web-customer/src/model/catalog.ts, rules.ts) ───────────────────────────────────────
 const COLORS = [
-  ['white', '#F2F1EA', 'White'], ['galvalume', '#B9BCBB', 'Galvalume'], ['black', '#1D1E20', 'Black'], ['quaker-gray', '#57534A', 'Quaker Gray'],
-  ['pewter-gray', '#8A8A88', 'Pewter Gray'], ['earth-brown', '#74472A', 'Earth Brown'], ['evergreen', '#2C5745', 'Evergreen'],
-  ['slate-blue', '#4A7191', 'Slate Blue'], ['king-blue', '#2591CE', 'King Blue'], ['cardinal-red', '#D8291D', 'Cardinal Red'],
-  ['barn-red', '#A63A20', 'Barn Red'], ['merlot', '#5C2320', 'Merlot'], ['burgundy', '#46201F', 'Burgundy'], ['tan', '#B18F6C', 'Tan'],
-  ['clay', '#A8977E', 'Clay'], ['sandstone', '#D2C4A0', 'Sandstone'], ['pebble-beige', '#DBD1B0', 'Pebble Beige'],
+  ['white', '#D4D3D0', 'White'], ['galvalume', '#97918B', 'Galvalume'], ['black', '#1A1917', 'Black'], ['quaker-gray', '#4E4943', 'Quaker Gray'],
+  ['pewter-gray', '#8B837C', 'Pewter Gray'], ['earth-brown', '#614434', 'Earth Brown'], ['evergreen', '#374B3C', 'Evergreen'],
+  ['slate-blue', '#4A6273', 'Slate Blue'], ['king-blue', '#3A82AF', 'King Blue'], ['cardinal-red', '#C62B1D', 'Cardinal Red'],
+  ['barn-red', '#91351E', 'Barn Red'], ['merlot', '#711C1E', 'Merlot'], ['burgundy', '#3B1D1A', 'Burgundy'], ['tan', '#A18467', 'Tan'],
+  ['clay', '#9B8974', 'Clay'], ['sandstone', '#CCBC9E', 'Sandstone'], ['pebble-beige', '#CCBC9F', 'Pebble Beige'],
 ]
 const PRINTS = [
   ['print-blackwood', '#46443F', 'Black Wood print'], ['print-richwood', '#B0A183', 'Rich Wood print'],
@@ -44,12 +46,8 @@ const SOLID_KEYS = new Set(COLORS.map((c) => c[0]))
 const PRINT_KEYS = new Set(PRINTS.map((c) => c[0]))
 const BY_HEX = new Map([...COLORS, ...PRINTS].map((c) => [c[1], c[0]]))
 const COLOR_NAME = new Map([...COLORS, ...PRINTS].map((c) => [c[0], c[2]]))
-// colors saved before 8/25/26 (the previous palette) -> today's
-const LEGACY_HEX = {
-  '#F4F1EC': '#F2F1EA', '#B8BDC2': '#B9BCBB', '#1A1A1A': '#1D1E20', '#52524F': '#57534A', '#7A7D7F': '#8A8A88', '#4F3A2E': '#74472A',
-  '#1F4231': '#2C5745', '#3A5E7A': '#4A7191', '#1B7AB4': '#2591CE', '#D62A1F': '#D8291D', '#A2392B': '#A63A20', '#5D2A2E': '#5C2320',
-  '#4B1A23': '#46201F', '#B7986A': '#B18F6C', '#A99172': '#A8977E', '#CCBC9D': '#D2C4A0', '#D6C8A5': '#DBD1B0',
-}
+// CCI colors saved with an older palette (before 8/25/26, before 12/14/26) -> today's
+const LEGACY_HEX = COLOR_LEGACY_HEX.CCI
 // the other palette's colors -> the nearest page color (chosen by name, else nearest in Lab, then judged by eye)
 const ALT_COLORS = {
   '#6B6360': ['quaker-gray', 'Charcoal'], '#9EA5A8': ['pewter-gray', 'Light Gray'], '#1A1A1A': ['black', 'Black'], '#5C3A2E': ['earth-brown', 'Cocoa Brown'],
@@ -60,6 +58,12 @@ const ALT_COLORS = {
 }
 const ALT_NO_MATCH = new Set(['#C47F2A'])
 const ALT_EXACT = new Set(['#1A1A1A', '#B8BDC2', '#4A1E2A']) // same name and color
+// 12-14a: today's CA hexes (the CA book chart) match exactly like the older ones above
+for (const [o, n] of Object.entries(COLOR_LEGACY_HEX.CA)) {
+  if (ALT_COLORS[o]) ALT_COLORS[n] = ALT_COLORS[o]
+  if (ALT_NO_MATCH.has(o)) ALT_NO_MATCH.add(n)
+  if (ALT_EXACT.has(o)) ALT_EXACT.add(n)
+}
 
 const ROLLUP_WIDTHS = [6, 8, 9, 10, 12, 14, 16]
 const ROLLUP_HEIGHTS = [6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
