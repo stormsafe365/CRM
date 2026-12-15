@@ -46,7 +46,7 @@ const run = async (f) => {
   for (const l of addv) { await db.exec(l); sql = sql.replace(l, ''); }
   return db.exec(sql);
 };
-const PRE = files.filter((f) => f !== '026_web_leads.sql');
+const PRE = files.filter((f) => f < '026_'); // later migrations (027+) build on 026: not part of this check
 for (const f of PRE) {
   if (f === '023_rep_access.sql') await people();
   try { await run(f); } catch (e) { console.log('MIGRATION ERROR', f, e.message); process.exit(1); }
