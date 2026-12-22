@@ -592,7 +592,7 @@ export function quoteToSeed(payload, { layout = null, quote = null, contact = nu
   const units = mainUnits(payload, f, mfr, notes)
   const mains = []
   const used = { n: 0 }
-  let dropped45 = false, droppedPart = false, droppedFront = false, cappedMain = false, offWall = false
+  let dropped45 = false, droppedPart = false, droppedFront = false, cappedMain = false
   for (const u of units) {
     // consume the program's slot for this unit (collectElevItems lists every framed opening, charges included)
     let items = null
@@ -663,8 +663,7 @@ export function quoteToSeed(payload, { layout = null, quote = null, contact = nu
     if (lost.length) notes.add('A wrap-around corner on the quote does not hold on the page once the lean-tos are fitted to its sizes.')
   }
   if (spacingBreaks(design)) notes.add('Some doors or windows sit where the page’s spacing rules do not allow (closer than 1′ to a corner or another opening, or in the open carport part): kept where the quote has them, and the page flags them.')
-  if (design.type !== 'combo' && design.openings.some((o) => design.walls[o.wall] !== 'closed')) offWall = true
-  if (offWall) notes.add('Some doors or windows are on a wall that is not fully closed: the page lists them but does not draw them.')
+  // The page draws openings on open and partial walls too (design-open-walls-1222, 12/22/26): no note needed.
   if (autoGuess || ltRes.autoGuess) notes.add('Auto-spaced doors and windows were placed from the quote’s spacing rules, not read from the quote program: they may sit slightly differently.')
 
   const seed = {
