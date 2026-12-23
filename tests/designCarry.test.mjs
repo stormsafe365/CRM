@@ -338,3 +338,33 @@ test('new link: the quote\'s window heights reach the page, come back as the cus
   assert.equal(r.payload.addcomps.find((e) => /Window \(Custom Size\)/.test(e.act))['fo-sill'], '4.17')
   assert.ok(!/height off the floor/.test(text(r)), 'nothing about heights in the kept / not kept lists')
 })
+
+// ── program 12-23a: a design comes back as + Add Frame Out rows; the quote it started on may hold the older catalog rows ──
+test('catalog frame-outs on the quote (Window 30"x30", Walk-Through 36"x80", Garage Door (12\' Wide)) pair with the design\'s frame-out rows: side frames and old-link heights kept', () => {
+  const q = SEED_Q()
+  q.addcomps = [
+    { act: 'Framed Opening — Window 30"x30"', acq: '1', 'fo-loc': 'Right Eave Side', 'fo-sill': '3', 'fo-sf': '1', positions: [{ val: '4', side: 'left' }] },
+    { act: 'Framed Opening — Walk-Through Door 36"x80"', acq: '1', 'fo-loc': 'Right Eave Side', 'fo-sf': '1', positions: [{ val: '12', side: 'left' }] },
+    { act: "Framed Opening — Garage Door (12' Wide)", acq: '1', 'fo-loc': 'Back Gable End', 'fo-sf': '2', positions: [{ val: '6', side: 'left' }] },
+    { act: 'Gutters', acq: '2' },
+  ]
+  const r0 = quoteToSeed(q)
+  assert.ok(r0.ok, r0.reason)
+  const sd = JSON.parse(JSON.stringify(r0.seed.design))
+  for (const o of sd.openings) if (o.kind === 'window' || (o.kind === 'frame' && o.frame === 'window')) o.sill = 50 / 12 // an old link: 4′2″
+  const notes = [...r0.notes, 'Window height off the floor is fixed at 4′2″ on the page.']
+  const r = ok(designToQuote(env(JSON.parse(JSON.stringify(sd))), { zip: '33411', seedPayload: q, seedDesign: sd, seedNotes: notes, seedQuoteNumber: 'SS-2026-21187' }))
+  const fo = r.payload.addcomps.filter((e) => e['fo-kind'])
+  assert.deepEqual(fo.map((e) => [e['fo-kind'], e['fo-loc'], e['fo-cw'], e['fo-sf'], e['fo-sill']]), [
+    ['window', 'Right Eave Side', '2.5', '1', '3'],
+    ['walk', 'Right Eave Side', '3', '1', undefined],
+    ['garage', 'Back Gable End', '12', '2', undefined],
+  ])
+  assert.ok(!/framed opening .*height off the floor/.test(text(r)))
+  // the customer made the garage one 14′ wide: a new opening, nothing carried onto it
+  const d = JSON.parse(JSON.stringify(sd))
+  d.openings.find((o) => o.kind === 'frame' && o.w === 12).w = 14
+  const r2 = ok(designToQuote(env(settleDesign(d, false)), { zip: '33411', seedPayload: q, seedDesign: sd, seedNotes: notes, seedQuoteNumber: 'SS-2026-21187' }))
+  const g = r2.payload.addcomps.find((e) => e['fo-kind'] === 'garage')
+  assert.deepEqual([g['fo-cw'], g['fo-sf']], ['14', undefined])
+})

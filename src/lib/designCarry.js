@@ -72,7 +72,32 @@ function pairUp(mine, theirs, keyOf) {
 const DOOR_KEY = (e) => `${str(e.rloc)}|${sizeKey(e.rsz)}|${int(e.rqt) || 1}`
 const WALK_KEY = (e) => `${str(e.wloc)}|${str(e.whi ?? e.wtype)}|${int(e.wqt) || 1}`
 const WIN_KEY = (e) => `${str(e.nloc)}|${str(e.ntp ?? e.ntype)}|${int(e.nqt) || 1}`
-const FO_KEY = (e) => (isFO(e.act) && !isCharge(e.act) ? `${str(e.act)}|${str(e['fo-loc'])}|${int(e.acq) || 1}|${foFeet(e)}` : '')
+// A framed opening = its TYPE + wall + count + size, not its component name (program 12-23a): a design now comes back as
+// + Add Frame Out rows ("Window (Custom Size)" 2.5 x 2.5 ...) where the quote it started on may hold the older catalog
+// rows ("Window 30\"x30\"" ...) for the very same opening.
+const FO_KINDS = ['window', 'walk', 'garage', 'custom']
+const foKind = (e) => {
+  const k = str(e && e['fo-kind'])
+  if (FO_KINDS.includes(k)) return k
+  const a = str(e && e.act)
+  return /Window/.test(a) ? 'window' : /Walk-Through|Double Door/.test(a) ? 'walk' : /Garage Door/.test(a) ? 'garage' : 'custom'
+}
+/** Its size in feet: a custom size, else the catalog row's own size; just the width ('12') where the row has no height. */
+function foSize(e) {
+  const c = foFeet(e)
+  if (c) return c
+  const a = str(e && e.act)
+  if (/Window 30"x30"/.test(a)) return foFeet({ 'fo-cw': 2.5, 'fo-ch': 2.5 })
+  if (/Walk-Through Door 36"x80"/.test(a)) return foFeet({ 'fo-cw': 3, 'fo-ch': 80 / 12 })
+  if (/Double Door 72"x80"/.test(a)) return foFeet({ 'fo-cw': 6, 'fo-ch': 80 / 12 })
+  const wh = a.match(/(\d+)' W × (\d+)' H/)
+  if (wh) return foFeet({ 'fo-cw': wh[1], 'fo-ch': wh[2] })
+  const w = a.match(/(\d+)' Wide\)/) // "(12' Wide)", "(6'-10' Wide)" = up to 10'
+  return w ? String(pf(w[1])) : ''
+}
+const FO_KEY = (e) => (isFO(e.act) && !isCharge(e.act) ? `${foKind(e)}|${str(e['fo-loc'])}|${int(e.acq) || 1}|${foSize(e)}` : '')
+// a catalog row with no height ("Garage Door (12' Wide)") pairs with a row of its type, wall, count and width
+const FO_WIDE_KEY = (e) => (FO_KEY(e) ? `${foKind(e)}|${str(e['fo-loc'])}|${int(e.acq) || 1}|${foSize(e).split('x')[0]}` : '')
 const ACC_KEY = (a) => {
   const t = str(a['lt-acc-type'] || 'rollup')
   const look = t === 'rollup' ? sizeKey(a['lt-acc-size']) : t === 'wtd' ? str(a['lt-acc-wtd-hi']) : t === 'win' ? str(a['lt-acc-win-hi']) : `${str(a['lt-acc-fo-type'])}|${pf(a['lt-acc-fo-w'])}x${pf(a['lt-acc-fo-h'])}`
@@ -265,7 +290,12 @@ export function carryFromQuote(payload, { seedPayload, seedDesign = null, design
     const what = [int(s.nsf) > 0 && 'side frame', oldSills && offStd(s.nsill) && `height off the floor ${s.nsill}′`].filter(Boolean)
     if (what.length) lost.push(`window (${str(s.nloc).replace(/ (Gable End|Eave Side)$/, '').toLowerCase()}): ${what.join(', ')}`)
   }
-  const r4 = pairUp(list(out, 'addcomps').filter((e) => FO_KEY(e) && e['fo-loc'] !== PART_LOC), list(seedPayload, 'addcomps').filter((e) => FO_KEY(e) && e['fo-loc'] !== PART_LOC), FO_KEY)
+  const foMine = list(out, 'addcomps').filter((e) => FO_KEY(e) && e['fo-loc'] !== PART_LOC)
+  const r4 = pairUp(foMine, list(seedPayload, 'addcomps').filter((e) => FO_KEY(e) && e['fo-loc'] !== PART_LOC), FO_KEY)
+  const paired4 = new Set(r4.pairs.map(([e]) => e))
+  const r4w = pairUp(foMine.filter((e) => !paired4.has(e)), r4.unused.filter((s) => !foSize(s).includes('x')), FO_WIDE_KEY)
+  r4.pairs.push(...r4w.pairs)
+  r4.unused = r4.unused.filter((s) => foSize(s).includes('x') || r4w.unused.includes(s))
   for (const [e, s] of r4.pairs) {
     let did = false
     if (oldSills && 'fo-sill' in e && offStd(s['fo-sill'])) did = setIf(e, 'fo-sill', s['fo-sill']) || did

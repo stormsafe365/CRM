@@ -90,6 +90,7 @@ export function cciHoistIncluded(w, h) {
 const WALL_NAME = { front: 'front end', back: 'back end', left: 'left side', right: 'right side', partition: 'garage/carport divider wall' }
 /** The wall in the rep's words: the partition is the divider on a garage + carport, the storage room's wall otherwise. */
 const wallName = (d, w) => (w === 'partition' && d.type !== 'combo' ? 'storage room wall' : WALL_NAME[w])
+const isEaveWall = (w) => w === 'left' || w === 'right'
 const LT_SIDE_NAME = { 'Left Eave': 'left side', 'Right Eave': 'right side', 'Front Gable': 'front end', 'Back Gable': 'back end' }
 const LT_WALL_NAME = { outer: 'outer wall', front: 'front end', back: 'back end' }
 const WRAP_NAME = { FL: 'front-left', FR: 'front-right', BL: 'back-left', BR: 'back-right' }
@@ -147,6 +148,35 @@ export function designQuoteReason(envelope) {
 }
 
 // ── main openings -> roll-up / walk door / window / framed-opening entries ──────────────────────────────────────────
+/**
+ * Program 12-23a "+ Add Frame Out" (owner 12/22-23/26: "easy peasy frame outs for windows or for walk-in doors or for
+ * garage doors or custom - and all options need to allow YOU to choose the width & height"): a main-building opening
+ * becomes ONE frame-out row of its type with the customer's own width x height (and a window's height off the floor).
+ * The program prices it from the book by type, wall and size, and blocks the papers when it does not fit (over 20′
+ * wide, too tall for the wall, no room). The page's types: window / walk / garage / custom; an older link's "door"
+ * (the page said "Opening (no door)") is a walk-in door frame-out up to 4′ x 7′6″ (as before), else a custom one.
+ */
+export const FRAME_OUT = {
+  window: { act: 'Framed Opening — Window (Custom Size)', word: 'window frame-out' },
+  walk: { act: 'Framed Opening — Custom Walk-Through Door (Custom Size)', word: 'walk-in door frame-out' },
+  garage: { act: 'Framed Opening — Custom Garage Door (Custom Size)', word: 'garage door frame-out' },
+  custom: { act: 'Framed Opening — Custom Frame Out (Custom Size)', word: 'custom frame-out (no door)' },
+}
+export const FRAME_OUT_MAX_W = 20
+const FRAME_FOR = ['window', 'walk', 'garage', 'custom']
+/** The design with each main-building framed opening named by its type as the page now names it (12/23/26): an older
+ * page's "door" type is not, by itself, a change the rep needs to hear about (the notes say what it became). */
+function withFrameTypes(x) {
+  if (!isObj(x) || !Array.isArray(x.openings)) return x
+  return { ...x, openings: x.openings.map((o) => (o && o.kind === 'frame' ? { ...o, frame: frameOutKind(o) } : o)) }
+}
+/** The frame-out type of a main-building opening: the page's own, or (an older link's "door") by its size. */
+export function frameOutKind(o) {
+  const f = o && o.frame
+  if (f === 'window' || f === 'walk' || f === 'garage' || f === 'custom') return f
+  return Number(o && o.w) <= 4 + 1e-9 && Number(o && o.h) <= 7.5 + 1e-9 ? 'walk' : 'custom'
+}
+
 /**
  * The program values for one framed opening (+ what the rep should know). The design page has only "a framed opening
  * (door / window) of W x H for a customer-supplied unit"; the program has a catalog of frame-out TYPES, each priced its
@@ -208,7 +238,9 @@ function mainSig(o) {
   return `${base}|${o.frame}|${numStr(o.sill)}`
 }
 
-function mainEntries(d, checks) {
+/** raw = the design as sent (before settling): what the customer asked for, for the rep notes on framed openings. */
+function mainEntries(d, checks, raw = null) {
+  const asked = new Map((raw && Array.isArray(raw.openings) ? raw.openings : []).map((o) => [o && o.id, o]))
   const out = { doors: [], wtds: [], windows: [], addcomps: [] }
   const u = d.upgrades || {}
   // the program lists entries by part (roll-ups, walk doors, windows, framed openings), each list in the design's order
@@ -235,12 +267,23 @@ function mainEntries(d, checks) {
         if (!near(o.sill, WINDOW_SILL, 1 / 96)) e.nsill = numStr(o.sill)
         out.windows.push(e)
       } else {
-        const c = frameChoice(o)
-        const e = { act: c.act, acq: n, 'fo-loc': loc, positions }
-        if (c.custom) { e['fo-unit'] = 'ft'; e['fo-cw'] = numStr(o.w); e['fo-ch'] = numStr(o.h) }
-        if (o.frame === 'window') e['fo-sill'] = near(o.sill, WINDOW_SILL, 1 / 96) ? '4.17' : numStr(o.sill)
+        // one "+ Add Frame Out" row (program 12-23a): its type, the customer's width x height, a window's sill
+        const fk = frameOutKind(o)
+        const e = { act: FRAME_OUT[fk].act, acq: n, 'fo-loc': loc, positions, 'fo-kind': fk, 'fo-unit': 'ft', 'fo-disp-unit': 'ft', 'fo-cw': numStr(o.w), 'fo-ch': numStr(o.h) }
+        if (fk === 'window') e['fo-sill'] = near(o.sill, WINDOW_SILL, 1 / 96) ? '4.17' : numStr(o.sill)
         out.addcomps.push(e)
-        if (c.note) checks.push({ level: 'warn', text: `${cap(wallName(d, o.wall))}: ${c.note}${g.items.length > 1 ? ` (${g.items.length} of them)` : ''}` })
+        const many = g.items.length > 1 ? ` (${g.items.length} of them)` : ''
+        const sz = sizeLabel(Number(o.w), Number(o.h))
+        const a = g.items.map((x) => asked.get(x.id)).find((x) => x && x.kind === 'frame') || null
+        if (a && Number(a.w) > FRAME_OUT_MAX_W + 1e-9) {
+          // an older page let a customer draw one over 20' (Dwight 12/22/26: 24' on an end): the page's rules made it 20'
+          checks.push({ level: 'warn', text: `${cap(wallName(d, o.wall))}: the customer drew a ${ftIn(Number(a.w))} wide framed opening; frame-outs go up to 20′, so it is entered 20′ wide${isEaveWall(o.wall) ? '' : '. For a wider opening on an end, a Gable Only or half end may suit better'}. Check it with the customer.${many}` })
+        } else if (Number(o.w) > FRAME_OUT_MAX_W + 1e-9) {
+          checks.push({ level: 'warn', text: `${cap(wallName(d, o.wall))}: ${sz} framed opening is over the 20′ frame-out limit. The program won't print the quote until it is 20′ wide or less${isEaveWall(o.wall) ? '' : ' (for a wider opening on an end, make that end Gable Only or a half end instead)'}.${many}` })
+        }
+        if (a && !FRAME_FOR.includes(a.frame) && a.frame !== 'window') {
+          checks.push({ level: 'warn', text: `${cap(wallName(d, o.wall))}: ${sz} framed opening (an older design link: "for a door") entered as a ${FRAME_OUT[fk].word}. Switch its type in Additional Components if it's for something else.${many}` })
+        }
       }
     }
   }
@@ -344,7 +387,7 @@ export function designToQuote(envelope, opts = {}) {
   const d = settleDesign(raw, ctx.impact === true, { partition: !!storage })
   // (the website keeps no `chosen` pick on an impact-rated part; settling adds it, which is not a change to the design)
   const same = (x) => (site ? canon(withoutChosen(x)) : canon(x))
-  if (same(d) !== same(raw)) checks.push({ level: 'info', text: 'The design was tidied by the design page’s own rules (it was sent by an older page version) — check it against the picture.' })
+  if (same(d) !== same(withFrameTypes(raw))) checks.push({ level: 'info', text: 'The design was tidied by the design page’s own rules (it was sent by an older page version) — check it against the picture.' })
 
   const wide = d.width >= 32
   const btype = btypeOf(d)
@@ -396,7 +439,7 @@ export function designToQuote(envelope, opts = {}) {
   // doors, windows, framed openings
   const off = d.type === 'combo' ? [] : d.openings.filter((o) => o.wall !== 'partition' && d.walls[o.wall] !== 'closed') // (the storage room's wall takes openings)
   if (off.length) checks.push({ level: 'warn', text: `${off.map((o) => `${cap(partName(o))} on the ${wallName(d, o.wall)}`).join('; ')} — that wall is not closed on the design (the page lists it but does not draw it). Entered as drawn: remove it if the customer did not mean it.` })
-  const mains = mainEntries(d, checks)
+  const mains = mainEntries(d, checks, raw)
   const leantos = leanToEntries(d, checks)
   const nRoll = mains.doors.reduce((s, e) => s + (parseInt(e.rqt, 10) || 0), 0)
   if (u.openers && nRoll) checks.push({ level: 'info', text: `Roll-up door openers: the design page has one yes/no for all roll-up doors, so all ${nRoll} main-building roll-up door${nRoll === 1 ? '' : 's'} got an opener. Remove any the customer does not want.` })

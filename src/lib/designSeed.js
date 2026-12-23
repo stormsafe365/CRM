@@ -167,7 +167,21 @@ function settleSill(raw, wallH, hFt) {
 }
 
 /** `windowSillFixed` = a window's sill stays 4′2″ (lean-to windows: the program's row has no sill box). */
-function normalizeParts(o, impact, maxW, maxH, rollFits, windowSillFixed = false) {
+// framed openings on the main building (page 12/23/26, rules.ts frameFor / frameTop): window / walk / garage / custom, up
+// to 20′ wide, the top under the header (a garage door one 2′ under the eave, others 1′; a window one its 0.3′ header room)
+export const FRAME_FOR = ['window', 'walk', 'garage', 'custom']
+export const FRAME_MAX_W = 20
+export function frameFor(o) {
+  if (o && FRAME_FOR.includes(o.frame)) return o.frame
+  return Number(o && o.w) <= 4 + 1e-9 && Number(o && o.h) <= 7.5 + 1e-9 ? 'walk' : 'custom'
+}
+export function frameTop(wallH, wall, f) {
+  if (f === 'window') return wallH - 0.3
+  return isEave(wall) ? wallH - (f === 'garage' ? 2 : 1) : wallH
+}
+
+/** `mainWall` = a main-building part's wall (its framed openings follow the frame-out rules above). */
+function normalizeParts(o, impact, maxW, maxH, rollFits, windowSillFixed = false, mainWall = null) {
   const out = { ...o }
   delete out.style; delete out.chosen; delete out.color; delete out.frame; delete out.hoist; delete out.seal
   if (o.kind === 'rollup') {
@@ -196,6 +210,15 @@ function normalizeParts(o, impact, maxW, maxH, rollFits, windowSillFixed = false
     const t = WINDOWS[style]
     out.style = style; out.w = t[0] / 12; out.h = t[1] / 12
     out.sill = windowSillFixed ? WINDOW_SILL : settleSill(o.sill, maxH, out.h)
+  } else if (mainWall) {
+    out.kind = 'frame'
+    const f = frameFor(o)
+    out.frame = f
+    const top = frameTop(maxH, mainWall, f)
+    out.w = q8(clamp(num(o.w, 4), 1, Math.max(1, Math.min(maxW, FRAME_MAX_W))))
+    const h0 = q8(clamp(num(o.h, 7), 1, Math.max(1, top)))
+    out.sill = f === 'window' ? settleSill(o.sill, maxH, h0) : 0
+    out.h = q8(clamp(h0, 1, Math.max(1, top - out.sill)))
   } else {
     out.kind = 'frame'
     out.frame = o.frame === 'window' ? 'window' : 'door'
@@ -289,7 +312,7 @@ export function settleDesign(input, impact, opts = {}) {
     seen.add(id)
     const face = wallLength(out, wall)
     const onWall = rawMain.filter((o) => o && o.kind === 'rollup' && o.wall === wall).length
-    const part = normalizeParts({ ...raw, id, wall }, impact, face - 2, out.height, (rw, rh) => rollupFits(out, wall, rw, rh, Math.max(1, onWall)))
+    const part = normalizeParts({ ...raw, id, wall }, impact, face - 2, out.height, (rw, rh) => rollupFits(out, wall, rw, rh, Math.max(1, onWall)), false, wall)
     part.pos = q8(clamp(num(raw.pos, CORNER_CLEAR), 0, Math.max(0, face - part.w)))
     mains.push(part)
   }
@@ -467,7 +490,9 @@ function mainUnits(payload, f, mfr, notes) {
     } else if (act.indexOf('Double Door') >= 0) { w = 6; h = 6.67; sill = 0 }
     else if (act.indexOf('Walk-Through') >= 0) { w = 3; h = 6.67; sill = 0 }
     const charge = act.indexOf('45°') >= 0 || act.indexOf('Double-Tubed') >= 0
-    units.push({ t: 'fo', e, qty, w: q8(w), h: q8(h), sill: wind ? q8(sill) : 0, loc: e['fo-loc'], ...wallOf(e['fo-loc']), kind: 'frame', frame: wind ? 'window' : 'door', charge, rows: rows(e) })
+    // its type (program 12-23a + Add Frame Out: fo-kind); an older catalog row by its name
+    const fk = FRAME_FOR.includes(e['fo-kind']) ? e['fo-kind'] : wind ? 'window' : /Walk-Through|Double Door/.test(act) ? 'walk' : /Garage Door/.test(act) ? 'garage' : 'custom'
+    units.push({ t: 'fo', e, qty, w: q8(w), h: q8(h), sill: wind ? q8(sill) : 0, loc: e['fo-loc'], ...wallOf(e['fo-loc']), kind: 'frame', frame: fk, charge, rows: rows(e) })
   }
   return units
 }

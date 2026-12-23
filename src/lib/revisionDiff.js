@@ -156,7 +156,7 @@ export function itemDesc(kind, it, labelOf) {
 const ITEM_KEY_LABELS = {
   rloc: 'wall', rdtype: 'type', rsz: 'size', rqt: 'qty', rch: 'chain hoist', rsl: 'brush seal', rop: 'opener', r45: 'type', rco: 'color',
   wloc: 'wall', whi: 'type', wqt: 'qty', wsf: 'frame', nloc: 'wall', ntp: 'type', nqt: 'qty', nsf: 'frame',
-  act: 'component', acq: 'qty', acp: 'price', 'fo-cw': 'width', 'fo-ch': 'height', 'fo-unit': 'unit', 'fo-sf': 'frame', 'fo-loc': 'wall',
+  act: 'component', acq: 'qty', acp: 'price', 'fo-cw': 'width', 'fo-ch': 'height', 'fo-unit': 'unit', 'fo-sf': 'frame', 'fo-loc': 'wall', 'fo-kind': 'type',
   lts: 'side', ltw: 'width', ltl2: 'length', ltoff: 'offset', lth: 'height', ltc: 'color', ltp: 'pitch', 'lt-type': 'type', 'lt-tall-h': 'tall-side height',
   'lt-wm': 'walls', 'lt-wall-front': 'front wall', 'lt-wall-back': 'back wall', 'lt-wall-side': 'side wall', 'lt-stor': 'storage', 'lt-stor-len': 'storage length',
 }

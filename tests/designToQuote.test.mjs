@@ -9,7 +9,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { quoteToSeed, settleDesign } from '../src/lib/designSeed.js'
-import { designToQuote, designQuoteReason, designOf, restoreChecks, mergeChecks, canon, numStr, applyDesignToProgram } from '../src/lib/designToQuote.js'
+import { FRAME_OUT, designToQuote, designQuoteReason, designOf, restoreChecks, mergeChecks, canon, numStr, applyDesignToProgram } from '../src/lib/designToQuote.js'
 import { innerDesign, ctxOf, isWebsiteDesign, adaptDesign, storageOf } from '../src/lib/designShape.js'
 import { designSummary } from '../src/lib/designLinks.js'
 import { designDiff } from '../src/lib/designDiff.js'
@@ -297,8 +297,14 @@ test('a rep quote of page-only parts: quote -> design link -> unchanged design -
     cmp(q.doors.map((e) => [e.rop === '0' ? 0 : 1, e.r45]), p.doors.map((e) => [e.rop === '0' ? 0 : 1, e.r45]).slice(0, q.doors.length), 'openers / 45')
     cmp(units(q.wtds, 'wloc', 'wqt', () => 3, ['whi']), units(p.wtds, 'wloc', 'wqt', () => 3, ['whi']), 'walk doors')
     cmp(units(q.windows, 'nloc', 'nqt', () => 2.5, ['ntp']), units(p.windows, 'nloc', 'nqt', () => 2.5, ['ntp']), 'windows')
+    // program 12-23a: a frame-out comes back as one + Add Frame Out row of its type at the catalog row's size
     const fw = (e) => (/Window/.test(e.act) ? 2.5 : /Walk-Through/.test(e.act) ? 3 : 12)
-    cmp(units(q.addcomps, 'fo-loc', 'acq', fw, ['act']), units(p.addcomps, 'fo-loc', 'acq', fw, ['act']), 'framed openings')
+    const fk = (e) => e['fo-kind'] || (/Window/.test(e.act) ? 'window' : /Walk-Through/.test(e.act) ? 'walk' : /Garage Door/.test(e.act) ? 'garage' : 'custom')
+    // its width (a catalog row has no height: the page draws it at the rules' height, checked by the design round trip below)
+    const fsz = (e) => (e['fo-kind'] ? e['fo-cw'] : /Window/.test(e.act) ? '2.5' : /Walk-Through/.test(e.act) ? '3' : '12')
+    const aug = (list) => list.map((e) => ({ ...e, _k: fk(e), _s: fsz(e) }))
+    cmp(units(aug(q.addcomps), 'fo-loc', 'acq', fw, ['_k', '_s']), units(aug(p.addcomps), 'fo-loc', 'acq', fw, ['_k', '_s']), 'framed openings')
+    for (const e of p.addcomps) assert.ok(e['fo-kind'] && e.act === FRAME_OUT[e['fo-kind']].act, `quote ${i} frame-out row`)
     cmp(q.leantos.map((l) => [l.lts, l.ltw, l.ltl2, l.ltoff, l.lth, l.ltp, l['lt-wm'], l.accs.map((a) => [a['lt-acc-type'], a['lt-acc-wtd-hi'], a['lt-acc-qty'], a['lt-acc-loc'], a.offs.map(Number)])]),
       p.leantos.map((l) => [l.lts, l.ltw, l.ltl2, l.ltoff, l.lth, l.ltp, l['lt-wm'], l.accs.map((a) => [a['lt-acc-type'], a['lt-acc-wtd-hi'], a['lt-acc-qty'], a['lt-acc-loc'], a.offs.map(Number)])]), 'lean-tos')
     // and it is the same design again
@@ -320,8 +326,9 @@ test('Auto-spaced openings come back as the same spots, typed (From Left)', () =
 })
 
 // ── what the page draws that the program can't take as drawn ─────────────────────────────────────────────────────────
-test('framed openings: catalog frame-outs where they fit, custom sizes named, every one listed for the rep', () => {
-  const d = settleDesign({ ...SAMPLE_DESIGN, openings: [
+test('framed openings: one + Add Frame Out row each (program 12-23a) - its type, the customer’s width x height; older links named for the rep', () => {
+  // an older page's design ("door" / "window" types), sent as it was: the page's rules give each a type, 20' at most
+  const raw = { ...SAMPLE_DESIGN, length: 40, openings: [
     { id: 'o1', kind: 'frame', frame: 'door', wall: 'front', w: 10, h: 8, sill: 0, pos: 2 },
     { id: 'o2', kind: 'frame', frame: 'door', wall: 'front', w: 8, h: 10, sill: 0, pos: 14 },
     { id: 'o3', kind: 'frame', frame: 'door', wall: 'left', w: 3, h: 80 / 12, sill: 0, pos: 2 },
@@ -329,27 +336,40 @@ test('framed openings: catalog frame-outs where they fit, custom sizes named, ev
     { id: 'o5', kind: 'frame', frame: 'door', wall: 'right', w: 18, h: 8, sill: 0, pos: 2 },
     { id: 'o6', kind: 'frame', frame: 'window', wall: 'back', w: 2.5, h: 2.5, sill: 50 / 12, pos: 2 },
     { id: 'o7', kind: 'frame', frame: 'window', wall: 'back', w: 4, h: 3, sill: 50 / 12, pos: 8 },
-    { id: 'o8', kind: 'frame', frame: 'door', wall: 'left', w: 22, h: 8, sill: 0, pos: 6 },
-  ] }, false)
-  const r = ok(designToQuote(env(d)))
-  assert.deepEqual(r.payload.addcomps.map((e) => [e.act, e['fo-loc'], e['fo-cw'], e['fo-ch'], e['fo-sill']]), [
-    ["Framed Opening — Garage Door (6'-10' Wide)", 'Front Gable End', undefined, undefined, undefined],
-    ["Framed Opening — Garage Door (6'-10' Wide)", 'Front Gable End', undefined, undefined, undefined],
-    ['Framed Opening — Walk-Through Door 36"x80"', 'Left Eave Side', undefined, undefined, undefined],
-    ['Framed Opening — Walk-Through Door 36"x80"', 'Left Eave Side', undefined, undefined, undefined],
-    ["Framed Opening — Side Opening, No Door (18' Wide)", 'Right Eave Side', undefined, undefined, undefined],
-    ['Framed Opening — Window 30"x30"', 'Back Gable End', undefined, undefined, '4.17'],
-    ['Framed Opening — Window (Custom Size)', 'Back Gable End', '4', '3', '4.17'],
-    ['Framed Opening — Custom Garage Door (Custom Size)', 'Left Eave Side', '22', '8', undefined],
+    { id: 'o8', kind: 'frame', frame: 'door', wall: 'left', w: 22, h: 8, sill: 0, pos: 14 },
+  ] }
+  const r = ok(designToQuote(env(raw)))
+  assert.deepEqual(r.payload.addcomps.map((e) => [e.act, e['fo-kind'], e['fo-loc'], e['fo-unit'], e['fo-cw'], e['fo-ch'], e['fo-sill']]), [
+    ['Framed Opening — Custom Frame Out (Custom Size)', 'custom', 'Front Gable End', 'ft', '10', '8', undefined],
+    ['Framed Opening — Custom Frame Out (Custom Size)', 'custom', 'Front Gable End', 'ft', '8', '10', undefined],
+    ['Framed Opening — Custom Walk-Through Door (Custom Size)', 'walk', 'Left Eave Side', 'ft', '3', '6.6667', undefined],
+    ['Framed Opening — Custom Walk-Through Door (Custom Size)', 'walk', 'Left Eave Side', 'ft', '4', '7', undefined],
+    ['Framed Opening — Custom Frame Out (Custom Size)', 'custom', 'Right Eave Side', 'ft', '18', '8', undefined],
+    ['Framed Opening — Window (Custom Size)', 'window', 'Back Gable End', 'ft', '2.5', '2.5', '4.17'],
+    ['Framed Opening — Window (Custom Size)', 'window', 'Back Gable End', 'ft', '4', '3', '4.17'],
+    ['Framed Opening — Custom Frame Out (Custom Size)', 'custom', 'Left Eave Side', 'ft', '20', '8', undefined],
   ])
-  assert.ok(!keysOf(r.payload).has('acp')) // a custom size is priced by the program / typed by the rep, never here
-  has(r, /8′ × 10′ framed door opening: entered as "Garage Door \(6'-10' Wide\)".*draws this catalog frame-out 10′ wide.*no height \(drawn 8′ tall\)/)
-  has(r, /4′ × 7′ framed door opening: entered as the program's "Walk-Through Door 36″×80″"/)
-  has(r, /18′ × 8′ framed door opening: wider than the catalog garage-door frame-outs \(16′\), entered as "Side Opening, No Door \(18′ Wide\)"/)
-  has(r, /22′ × 8′ framed door opening: wider than the catalog frame-outs \(20′\).*type it if it shows \$0/)
-  has(r, /4′ × 3′ framed window opening: entered as "Window \(Custom Size\)"/)
-  has(r, /10′ × 8′ framed door opening.*Side Opening, No Door/)
-  assert.ok(!r.checks.some((c) => /3′ × 6′8″/.test(c.text))) // the exact catalog walk-through needs no word
+  assert.ok(!keysOf(r.payload).has('acp')) // the program prices a frame-out from the book (a typed price only where it has none), never here
+  has(r, /Front end: 10′ × 8′ framed opening \(an older design link: "for a door"\) entered as a custom frame-out \(no door\)/)
+  has(r, /Left side: 4′ × 7′ framed opening \(an older design link: "for a door"\) entered as a walk-in door frame-out/)
+  has(r, /Left side: the customer drew a 22′ wide framed opening; frame-outs go up to 20′, so it is entered 20′ wide/)
+  assert.ok(!r.checks.some((c) => /older design link/.test(c.text) && /Back end/.test(c.text))) // a window one keeps its type: no word
+  // what the page sends now: its own types and sizes, no notes
+  const now = { ...SAMPLE_DESIGN, length: 40, height: 12, openings: [
+    { id: 'n1', kind: 'frame', frame: 'custom', wall: 'left', w: 18, h: 11, sill: 0, pos: 1 },
+    { id: 'n2', kind: 'frame', frame: 'custom', wall: 'left', w: 18, h: 11, sill: 0, pos: 20 },
+    { id: 'n3', kind: 'frame', frame: 'garage', wall: 'front', w: 12, h: 10, sill: 0, pos: 6 },
+    { id: 'n4', kind: 'frame', frame: 'window', wall: 'right', w: 4, h: 5, sill: 3, pos: 4 },
+    { id: 'n5', kind: 'frame', frame: 'walk', wall: 'right', w: 3, h: 80 / 12, sill: 0, pos: 12 },
+  ] }
+  const r2 = ok(designToQuote(env(now)))
+  assert.deepEqual(r2.payload.addcomps.map((e) => [e['fo-kind'], e['fo-loc'], e.acq, e['fo-cw'], e['fo-ch'], e['fo-sill'], e.positions.map((x) => x.val)]), [
+    ['custom', 'Left Eave Side', '2', '18', '11', undefined, ['1', '20']], // Dwight's two 18′ openings on a 40′ side: 1′ + 18 + 1 + 18 + 1 = 39′ fits
+    ['garage', 'Front Gable End', '1', '12', '10', undefined, ['6']],
+    ['window', 'Right Eave Side', '1', '4', '5', '3', ['4']],
+    ['walk', 'Right Eave Side', '1', '3', '6.6667', undefined, ['12']],
+  ])
+  assert.ok(!r2.checks.some((c) => /framed opening|tidied/.test(c.text)))
 })
 
 test('openers, 45° cut, open walls, open lean-tos, wraps, wide carports, seeded-link notes are all listed', () => {

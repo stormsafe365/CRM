@@ -249,7 +249,7 @@ test('roll-up sizes/colors, walk and window styles, impact counties, framed open
   const wins = d.openings.filter((o) => o.kind === 'window')
   assert.deepEqual(wins.map((o) => [o.style, o.chosen, o.h]), [['hi3036', 'hi3036', 3], ['hi', 'b3030', 2.5]])
   const frame = d.openings.find((o) => o.kind === 'frame')
-  assert.deepEqual([frame.frame, frame.w, frame.h, frame.sill], ['door', 5, 7, 0])
+  assert.deepEqual([frame.frame, frame.w, frame.h, frame.sill], ['custom', 5, 7, 0]) // a Custom Frame Out row is the page's Custom type (12/23/26)
   assert.equal(d.openings.length, 7) // the 45° cut (a charge) and the J-Trim are not openings
   assert.ok(r.notes.some((n) => /45° angle cuts and double-tubed ends are charges/.test(n)))
   assert.deepEqual(d.openings.map((o) => o.id), ['o1', 'o2', 'o3', 'o4', 'o5', 'o6', 'o7'])
