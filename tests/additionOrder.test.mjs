@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import {
   ADDITION_FEE, IMPACT_CO, IMPACT_WIN_CO, additionCatalog, additionDefaults, additionFileName, additionRecord, additionsOf, addsInWords,
-  buildingSizeOf, impactRuleFor, itemLine, newItem, nextAdditionNumber, patchAddition, priceAddition, saveAdditionPayload, withAddition,
+  buildingSizeOf, impactRuleFor, itemLine, jobStateOf, newItem, nextAdditionNumber, patchAddition, priceAddition, saveAdditionPayload, stateCodeOf, withAddition,
 } from '../src/lib/additionOrder.js'
 import { buildAdditionHtml } from '../src/lib/additionHtml.js'
 import * as parts from '../src/lib/contractParts.generated.js'
@@ -327,4 +327,37 @@ test('review: Doc Hub - no ✓ on a file named for an addition with no record; a
   assert.match(hub, /const canMark = cat === 'contract' && !signedPaths\.has\(f\.path\) && !\(pa && pa\.add && !addE\)/)
   assert.match(hub, /function triggerUpload\(cat, attachTo = null, addTo = null\) \{\n\s*uploadCat\.current = cat\n\s*attachFor\.current = attachTo\n\s*attachAdd\.current = addTo/)
   assert.doesNotMatch(hub, /attachAdd\.current = e;/)
+})
+
+// 12-29a (owner 12/29/26: "with CCI we CAN quote outside of FL"): the county lists are FLORIDA counties - a job site in another
+// state (the program's State field, saved as fields.state / _span_state) gets none of their locks and no Florida county tax.
+test('12-29a: out of Florida - no Florida impact lock, no Florida county tax; FL orders exactly as before', () => {
+  const progStates = (() => { const m = /var STATE_NAMES=\{([^}]*)\};/.exec(PROGRAM); assert.ok(m, 'STATE_NAMES in the program'); return m[1].split(',').map((x) => x.split(':')[0]).sort() })()
+  assert.equal(progStates.length, 51)
+  for (const c of progStates) assert.equal(stateCodeOf(c), c)
+  assert.equal(stateCodeOf('Virginia'), 'VA'); assert.equal(stateCodeOf('va'), 'VA'); assert.equal(stateCodeOf('Puerto Rico'), ''); assert.equal(stateCodeOf(''), '')
+  // the program's saves: fields.state (its State list), _span_state (what older programs read); none = the lead's, else FL
+  assert.equal(jobStateOf(robert, {}), 'FL')
+  assert.equal(jobStateOf({ payload_json: { fields: { state: 'VA' } } }, { state: 'FL' }), 'VA')
+  assert.equal(jobStateOf({ payload_json: { fields: { _span_state: 'AL' } } }, {}), 'AL')
+  assert.equal(jobStateOf({ payload_json: null }, { state: 'Georgia' }), 'GA')
+  assert.equal(jobStateOf({}, {}), 'FL')
+  // Lee County, Alabama (36801 Opelika): no CCI impact lock; Palm Beach, FL keeps it
+  assert.deepEqual(impactRuleFor('CCI', 'Lee', 480, 'AL'), { doors: false, windows: false })
+  assert.deepEqual(impactRuleFor('CCI', 'Lee', 480, 'FL'), { doors: true, windows: true })
+  assert.deepEqual(impactRuleFor('CCI', 'Lee', 480), { doors: true, windows: true })
+  const lee = { ...robert, payload_json: { ...robert.payload_json, fields: { ...robert.payload_json.fields, county: 'Lee', state: 'AL', _span_state: 'AL', tax: '9' } } }
+  const d = additionDefaults(lee, {}, { countyTax: COUNTY_TAX })
+  assert.equal(d.state, 'AL'); assert.equal(d.county, 'Lee'); assert.equal(d.taxPct, 9) // the quote's typed rate, not Lee County FL's
+  assert.notEqual(COUNTY_TAX.Lee, 9)
+  const leeCat = additionCatalog(MF.CCI, impactRuleFor(d.mfr, d.county, d.sqft, d.state))
+  assert.ok(leeCat.wtd.length && leeCat.wtd.every((t) => !t.locked) && leeCat.win.every((t) => !t.locked))
+  // out of state with no rate saved: empty (the box waits for the rep); typed 0 stays 0; ag exempt 0
+  const noTax = { ...lee, payload_json: { ...lee.payload_json, fields: { ...lee.payload_json.fields, tax: '' } } }
+  assert.equal(additionDefaults(noTax, {}, { countyTax: COUNTY_TAX }).taxPct, '')
+  assert.equal(additionDefaults({ ...lee, payload_json: { ...lee.payload_json, fields: { ...lee.payload_json.fields, tax: '0' } } }, {}, { countyTax: COUNTY_TAX }).taxPct, 0)
+  assert.equal(additionDefaults({ ...noTax, payload_json: { ...noTax.payload_json, fields: { ...noTax.payload_json.fields, agx: 'yes' } } }, {}, { countyTax: COUNTY_TAX }).taxPct, 0)
+  // a FL order: the same as before 12-29a (Palm Beach rate from the program, state FL)
+  const fl = additionDefaults({ ...robert, payload_json: { ...robert.payload_json, fields: { ...robert.payload_json.fields, state: 'FL', _span_state: 'FL' } } }, {}, { countyTax: COUNTY_TAX })
+  assert.deepEqual([fl.state, fl.county, fl.taxPct], ['FL', 'Palm Beach', 6.5])
 })

@@ -507,7 +507,7 @@ export function canon(v) {
 // ── in the program ─────────────────────────────────────────────────────────────────────────────────────────────────
 /**
  * Restore `payload` in a loaded program window (pg = the quote-builder.html window) at TODAY's pricing, then run what a
- * rep's own typing would: the ZIP (doZip -> city, county, tax and the county rule locks; a ZIP the program does not know
+ * rep's own typing would: the ZIP (doZip -> city, county, state, tax and the county rule locks; a ZIP the program does not know
  * keeps the county the design named, with its tax via onCountyEdit) and the CCI custom-window frame-out price rule
  * (foAutoCustomWinPrice, which runs when its size is typed - restoreQuoteData sets the size after it).
  * Self-contained (no module references) so the headless program check can run the very same function in the page.
@@ -519,7 +519,8 @@ export function applyDesignToProgram(pg, payload) {
   const res = { zip: null, county: null }
   try {
     const z = String(f.zip || '')
-    if (/^\d{5}$/.test(z) && pg.ZIP && pg.ZIP[z]) {
+    // 12-29a: every US ZIP (the program's zipInfo: its FL table, then the US one); an older program: its FL table
+    if (/^\d{5}$/.test(z) && (typeof pg.zipInfo === 'function' ? pg.zipInfo(z) : (pg.ZIP && pg.ZIP[z]))) {
       const el = doc.getElementById('zip'); if (el) el.value = z
       pg.doZip(z)
       res.zip = z

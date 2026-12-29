@@ -6,7 +6,8 @@
 //
 // PRICES: never typed here. The door and window prices come from the quote program (MANUFACTURERS[mfr].wtdTypes /
 // wtdPrices / winTypes / winPrices, read live through the hidden price engine - lib/revisionPricing loadPriceEngine).
-// Sales tax: the program's COUNTY_TAX for the job's county (its default 6% when the county is not in the list).
+// Sales tax: the program's COUNTY_TAX for the job's county (its default 6% when the county is not in the list). 12-29a: a job
+// site outside Florida: the quote's own typed rate (none saved: the rep types it), and no Florida county rules.
 // Deposit: the program's 17% of the price before tax (qMoney: Math.round(ad * 17 / 100)), whole dollars like the program.
 // CCI ADDITION FEE: $200 - CCI Dealer Handbook: any addition to an existing building gets a $200 delivery fee (no
 // commission); CCI terms 3.b.ii: a service charge of at least $200 to return and install an addition. Not taxed (as on
@@ -30,10 +31,35 @@ const IMPACT_SQFT_CO = ['Okaloosa', 'Okeechobee'] // over 720 sq ft
 export const IMPACT_WIN_OK = ['hi', 'hi3036']
 export const HIWIND_DOOR = 'hiwind'
 
+// 12-29a: the job site's state (the program's State field: saved as fields.state / _span_state; an older save says FL).
+// The county lists above are FLORIDA counties: a Lee / Polk / Lake County in another state gets none of their rules.
+const STATE_NAMES = { AL: 'Alabama', AK: 'Alaska', AZ: 'Arizona', AR: 'Arkansas', CA: 'California', CO: 'Colorado', CT: 'Connecticut',
+  DE: 'Delaware', DC: 'District of Columbia', FL: 'Florida', GA: 'Georgia', HI: 'Hawaii', ID: 'Idaho', IL: 'Illinois', IN: 'Indiana',
+  IA: 'Iowa', KS: 'Kansas', KY: 'Kentucky', LA: 'Louisiana', ME: 'Maine', MD: 'Maryland', MA: 'Massachusetts', MI: 'Michigan',
+  MN: 'Minnesota', MS: 'Mississippi', MO: 'Missouri', MT: 'Montana', NE: 'Nebraska', NV: 'Nevada', NH: 'New Hampshire', NJ: 'New Jersey',
+  NM: 'New Mexico', NY: 'New York', NC: 'North Carolina', ND: 'North Dakota', OH: 'Ohio', OK: 'Oklahoma', OR: 'Oregon', PA: 'Pennsylvania',
+  RI: 'Rhode Island', SC: 'South Carolina', SD: 'South Dakota', TN: 'Tennessee', TX: 'Texas', UT: 'Utah', VT: 'Vermont', VA: 'Virginia',
+  WA: 'Washington', WV: 'West Virginia', WI: 'Wisconsin', WY: 'Wyoming' }
+/** 'VA' from 'VA' / 'va' / 'Virginia'; '' when it is not a US state. */
+export function stateCodeOf(v) {
+  const s = str(v)
+  if (!s) return ''
+  const u = s.toUpperCase()
+  if (Object.prototype.hasOwnProperty.call(STATE_NAMES, u)) return u
+  return Object.keys(STATE_NAMES).find((k) => STATE_NAMES[k].toUpperCase() === u) || ''
+}
+/** The job site's state for an order on quote q: the quote's State, else the lead's, else FL (the program's default). */
+export function jobStateOf(q, client = null) {
+  const f = (q && q.payload_json && q.payload_json.fields) || {}
+  return stateCodeOf(f.state) || stateCodeOf(f._span_state) || stateCodeOf(client && client.state) || 'FL'
+}
+
 /** { doors, windows }: CCI's county rule - doors = High-Wind rated walk-in doors only, windows = Hi-Impact windows only.
- *  CA: no county lock (the program has none for CA). sqft = the existing building's width x length. */
-export function impactRuleFor(mfr, county, sqft = 0) {
+ *  CA: no county lock (the program has none for CA). sqft = the existing building's width x length. state = the job site's
+ *  state (12-29a: the lists are Florida counties - none out of state). */
+export function impactRuleFor(mfr, county, sqft = 0, state = 'FL') {
   if (str(mfr).toUpperCase() !== 'CCI') return { doors: false, windows: false }
+  if ((stateCodeOf(state) || 'FL') !== 'FL') return { doors: false, windows: false }
   const co = str(county)
   const doors = IMPACT_CO.includes(co) || (IMPACT_SQFT_CO.includes(co) && Number(sqft) > 720)
   return { doors, windows: doors || IMPACT_WIN_CO.includes(co) }
@@ -191,14 +217,18 @@ const clientAddr = (c) => {
 export function additionDefaults(q, client, { countyTax = null } = {}) {
   const f = (q && q.payload_json && q.payload_json.fields) || {}
   const mfr = MFR_KEY(q, client)
-  const county = canonCounty(str(f.county) && str(f.county) !== '—' ? f.county : (client && client.county), countyTax)
+  const state = jobStateOf(q, client) // 12-29a
+  const inFl = state === 'FL'
+  const rawCounty = str(f.county) && str(f.county) !== '—' ? f.county : (client && client.county)
+  const county = inFl ? canonCounty(rawCounty, countyTax) : (str(rawCounty) === '—' ? '' : str(rawCounty))
   const bill = str(f['ct-billaddr']) || clientAddr(client)
   const site = str(f['ct-siteaddr']) || bill
   const agx = str(f.agx) === 'yes'
   let taxPct = 6 // the program's default rate (COUNTY_TAX[cty] || 6)
   if (agx) taxPct = 0
-  else if (countyTax && county && Number.isFinite(Number(countyTax[county]))) taxPct = Number(countyTax[county])
+  else if (inFl && countyTax && county && Number.isFinite(Number(countyTax[county]))) taxPct = Number(countyTax[county])
   else if (Number.isFinite(parseFloat(f.tax))) taxPct = parseFloat(f.tax)
+  else if (!inFl) taxPct = '' // 12-29a: out of Florida no county table - the rep types the state's rate (the box waits for it)
   const fee = ADDITION_FEE[mfr] || ADDITION_FEE.CCI
   return {
     mfr,
@@ -208,6 +238,7 @@ export function additionDefaults(q, client, { countyTax = null } = {}) {
     billAddr: bill,
     siteAddr: site,
     county,
+    state,
     taxPct,
     agx,
     payMethod: CT_PAY.includes(str(f['ct-pay'])) ? str(f['ct-pay']) : CT_PAY[0],

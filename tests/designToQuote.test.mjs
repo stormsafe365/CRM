@@ -502,6 +502,16 @@ test('applyDesignToProgram is self-contained (the headless program check runs th
   applyDesignToProgram(pg, { fields: { bw: '24', zip: '99999', _span_county: 'Lee' } })
   assert.deepEqual(calls.slice(0, 2), [['restore', '24'], ['onCountyEdit']])
   assert.equal(el.textContent, 'Lee')
+
+  // 12-29a: the program's zipInfo knows every US ZIP (23043 = Deltaville, Middlesex County, VA): doZip fills city / county / state
+  calls.length = 0
+  pg.zipInfo = (z) => (z === '23043' ? { city: 'Deltaville', county: 'Middlesex', st: 'VA' } : z === '33411' ? { city: 'West Palm Beach', county: 'Palm Beach', st: 'FL' } : null)
+  applyDesignToProgram(pg, { fields: { bw: '24', zip: '23043' } })
+  assert.deepEqual(calls.slice(0, 2), [['restore', '24'], ['doZip', '23043']])
+  assert.equal(el.value, '23043')
+  calls.length = 0
+  applyDesignToProgram(pg, { fields: { bw: '24', zip: '99999', _span_county: 'Lee' } })
+  assert.deepEqual(calls.slice(0, 2), [['restore', '24'], ['onCountyEdit']])
 })
 
 // ── designs the WEBSITE sent (owner 10/24/26) ─────────────────────────────────────────────────────────────────────────

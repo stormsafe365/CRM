@@ -45,7 +45,7 @@ export default function AdditionOrderModal({ client, quote, quotes = [], fileLab
     try { countyTax = pg && pg.COUNTY_TAX } catch { /* the saved rate below */ }
     return additionDefaults(quote, client, { countyTax })
   }, [quote, client, pg])
-  const rule = useMemo(() => impactRuleFor(d.mfr, d.county, d.sqft), [d])
+  const rule = useMemo(() => impactRuleFor(d.mfr, d.county, d.sqft, d.state), [d]) // 12-29a: Florida county lists only in FL
   const catalog = useMemo(() => {
     if (!pg) return null
     let mdef = null
@@ -115,7 +115,7 @@ export default function AdditionOrderModal({ client, quote, quotes = [], fileLab
   const ruleNote = rule.doors
     ? `${d.county} (CCI): walk-in doors must be High-Wind rated and windows Hi-Impact — the same lock as the quote program.`
     : rule.windows ? `${d.county} (CCI): windows must be Hi-Impact — the same lock as the quote program.`
-      : d.mfr === 'CCI' && !d.county ? 'No county on this order — check whether its county needs High-Wind walk-in doors / Hi-Impact windows (CCI impact counties) before you pick.' : ''
+      : d.mfr === 'CCI' && !d.county && d.state === 'FL' ? 'No county on this order — check whether its county needs High-Wind walk-in doors / Hi-Impact windows (CCI impact counties) before you pick.' : ''
   const feeLabel = d.mfr === 'CCI' ? 'Addition delivery fee — not taxed ($)' : 'Addition fee — not taxed ($)'
 
   return createPortal(
@@ -190,7 +190,7 @@ export default function AdditionOrderModal({ client, quote, quotes = [], fileLab
                   <div>
                     <label style={LBL}>Sales tax (%)</label>
                     <input style={FIELD} type="number" min="0" step="0.1" value={taxPct ?? ''} onChange={(e) => setTaxPct(e.target.value)} />
-                    <p style={NOTE}>{d.agx ? 'The original order was agricultural exempt.' : d.county ? `${d.county} County rate from the quote program.` : 'No county on the quote — check the rate.'}</p>
+                    <p style={NOTE}>{d.agx ? 'The original order was agricultural exempt.' : d.state !== 'FL' ? `Job site in ${d.state}: the quote's typed rate — type this state's sales tax (0 if none).` : d.county ? `${d.county} County rate from the quote program.` : 'No county on the quote — check the rate.'}</p>
                   </div>
                 </div>
 
